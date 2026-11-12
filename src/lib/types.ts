@@ -121,6 +121,7 @@ export interface ListingCard {
 
 export interface ListingDetail {
   currency: string;
+  viewerIsOwner?: boolean;
   unit: Unit;
   gallery: FileItem[];
   property: {

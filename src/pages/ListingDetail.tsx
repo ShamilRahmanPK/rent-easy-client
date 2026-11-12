@@ -56,7 +56,7 @@ export default function ListingDetail() {
     );
   }
 
-  const { unit, property, gallery, currency } = query.data;
+  const { unit, property, gallery, currency, viewerIsOwner } = query.data;
   const shown = gallery.slice(0, 5);
   const features = [...unit.features.map((value) => labelOf(UNIT_FEATURES, value)), ...property.amenities.map((value) => labelOf(AMENITIES, value))];
   const landmark = property.address.landmark?.replace(/^near\s+/i, "");
@@ -168,7 +168,9 @@ export default function ListingDetail() {
             <b className="actionbar__price">{formatMoney(unit.monthlyRent, currency)}</b> <span className="muted">/ month</span>
             <div className="muted small hide-sm">An admin reviews every request and keeps you updated.</div>
           </div>
-          {user ? (
+          {user && viewerIsOwner ? (
+            <Link className="btn btn--lg btn--ghost" to={`/owner/properties/${property.id}`}>This is your listing. Manage it</Link>
+          ) : user ? (
             <button type="button" className="btn btn--lg" onClick={openRequest}>Request to rent</button>
           ) : (
             <Link className="btn btn--lg" to="/login" state={{ from: location.pathname }}>Sign in to request</Link>
