@@ -9,6 +9,7 @@ import { ROLE_LABEL, formatDate } from "../../lib/format";
 import { useDebounced, usePageTitle } from "../../lib/hooks";
 import type { Page, Role, User } from "../../lib/types";
 import { errorMessage } from "../../api/client";
+import AddTenantModal from "./AddTenantModal";
 
 function StaffModal({ onClose }: { onClose: () => void }) {
   const toast = useToast();
@@ -58,6 +59,7 @@ export default function People() {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
+  const [addingTenant, setAddingTenant] = useState(false);
 
   const list = useQuery({
     queryKey: ["people", { q, role, status, page }],
@@ -67,7 +69,7 @@ export default function People() {
 
   return (
     <div className="container page">
-      <PageHeader eyebrow="Admin" title="People" subtitle="Everyone with an account." actions={isSuperAdmin ? <button type="button" className="btn" onClick={() => setAdding(true)}>Add an admin</button> : undefined} />
+      <PageHeader eyebrow="Admin" title="People" subtitle="Everyone with an account." actions={<span className="row">{isSuperAdmin && <button type="button" className="btn btn--ghost" onClick={() => setAdding(true)}>Add an admin</button>}<button type="button" className="btn" onClick={() => setAddingTenant(true)}>Add a tenant</button></span>} />
       <div className="stack">
         <div className="row">
           <div className="field grow" style={{ minWidth: 220 }}>
@@ -109,6 +111,7 @@ export default function People() {
         {list.data && <Pagination page={list.data.page} totalPages={list.data.totalPages} total={list.data.total} onPage={setPage} />}
       </div>
       {adding && <StaffModal onClose={() => setAdding(false)} />}
+      {addingTenant && <AddTenantModal onClose={() => setAddingTenant(false)} />}
     </div>
   );
 }

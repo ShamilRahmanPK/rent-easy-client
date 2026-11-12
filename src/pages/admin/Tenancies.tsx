@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from "../../lib/format";
 import { useCurrency } from "../../lib/currency";
 import { useDebounced, usePageTitle } from "../../lib/hooks";
 import type { Page, Property, Tenancy, User } from "../../lib/types";
+import AddTenantModal from "./AddTenantModal";
 
 function LinkTenantModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const toast = useToast();
@@ -93,6 +94,7 @@ export default function Tenancies() {
   const [status, setStatus] = useState("Active");
   const [page, setPage] = useState(1);
   const [linking, setLinking] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [ending, setEnding] = useState<Tenancy | null>(null);
 
   const list = useQuery({
@@ -120,7 +122,7 @@ export default function Tenancies() {
 
   return (
     <div className="container page">
-      <PageHeader eyebrow="Admin" title="Tenancies" subtitle="Who rents which unit." actions={<button type="button" className="btn" onClick={() => setLinking(true)}>Link a tenant</button>} />
+      <PageHeader eyebrow="Admin" title="Tenancies" subtitle="Who rents which unit." actions={<span className="row"><button type="button" className="btn btn--ghost" onClick={() => setAdding(true)}>Add a new tenant</button><button type="button" className="btn" onClick={() => setLinking(true)}>Link a tenant</button></span>} />
       <div className="stack">
         <Tabs tabs={[{ id: "Active", label: "Active" }, { id: "Ended", label: "Ended" }, { id: "all", label: "All" }]} value={status} onChange={(id) => { setStatus(id); setPage(1); }} />
         {list.isLoading && <Spinner />}
@@ -146,6 +148,7 @@ export default function Tenancies() {
         )}
         {list.data && <Pagination page={list.data.page} totalPages={list.data.totalPages} total={list.data.total} onPage={setPage} />}
       </div>
+      {adding && <AddTenantModal onClose={() => setAdding(false)} />}
       {linking && <LinkTenantModal onClose={() => setLinking(false)} onDone={() => { setLinking(false); refresh(); }} />}
       {ending && <ConfirmModal title="End this tenancy?" danger confirmLabel="End tenancy" busy={end.isPending} message={<p>{ending.tenant?.fullName} will no longer be the tenant of unit {ending.unit.unitNumber}. The unit becomes vacant and the tenant role is removed if it is their only tenancy.</p>} onConfirm={() => end.mutate(ending)} onClose={() => setEnding(null)} />}
     </div>
