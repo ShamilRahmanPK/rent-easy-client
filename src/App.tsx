@@ -12,10 +12,13 @@ import Login from "./pages/Login";
 import MyRentals from "./pages/MyRentals";
 import Notifications from "./pages/Notifications";
 import PropertyManage from "./pages/PropertyManage";
+import TransferDetail from "./pages/TransferDetail";
+import Transfers from "./pages/Transfers";
 import Register from "./pages/Register";
 import ResetPassword from "./pages/ResetPassword";
 import VerifyEmail from "./pages/VerifyEmail";
 import AdminProperties from "./pages/admin/AdminProperties";
+import AdminTransfers from "./pages/admin/AdminTransfers";
 import Announcements from "./pages/admin/Announcements";
 import AuditLog from "./pages/admin/AuditLog";
 import People from "./pages/admin/People";
@@ -53,6 +56,8 @@ export default function App() {
           <Route path="account" element={<Account />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="my-rentals" element={<MyRentals />} />
+          <Route path="transfers" element={<Transfers />} />
+          <Route path="transfers/:id" element={<TransferDetail />} />
           <Route path="list" element={<ListWizard />} />
           <Route path="list/:id" element={<ListWizard />} />
           <Route path="my-tenancy" element={<Navigate to="/my-rentals" replace />} />
@@ -73,6 +78,7 @@ export default function App() {
             <Route path="properties/:id" element={<PropertyManage admin />} />
             <Route path="rent-requests" element={<RentRequests />} />
             <Route path="tenancies" element={<Tenancies />} />
+            <Route path="transfers" element={<AdminTransfers />} />
             <Route path="people" element={<People />} />
             <Route path="people/:id" element={<PersonDetail />} />
             <Route path="announcements" element={<Announcements />} />

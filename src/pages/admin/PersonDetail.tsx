@@ -7,7 +7,7 @@ import { useToast } from "../../components/Toast";
 import { Alert, ConfirmModal, DescriptionList, Empty, Field, Modal, PageHeader, Spinner, StatusTag } from "../../components/ui";
 import { ROLE_LABEL, formatDateTime, idTypeLabel, initials } from "../../lib/format";
 import { usePageTitle } from "../../lib/hooks";
-import type { Role, User } from "../../lib/types";
+import type { Page, Property, Role, User } from "../../lib/types";
 
 export default function PersonDetail() {
   const { id = "" } = useParams();
@@ -20,6 +20,8 @@ export default function PersonDetail() {
 
   const query = useQuery({ queryKey: ["person", id], queryFn: () => api.get<User>(`/users/${id}`), retry: false });
   const person = query.data;
+  // Owner is a label that follows from what a person owns, so show the properties instead of a role switch.
+  const owned = useQuery({ queryKey: ["person", id, "properties"], queryFn: () => api.get<Page<Property>>("/properties", { ownerId: id, pageSize: 20 }), enabled: !!person });
   usePageTitle(person?.fullName ?? "Person");
 
   const refresh = () => {
@@ -56,7 +58,8 @@ export default function PersonDetail() {
   const targetIsStaff = person.roles.includes("admin") || person.roles.includes("super_admin");
   // The server enforces these rules too. The screen only hides what would be refused.
   const mayManage = !isSelf && (isSuperAdmin || !targetIsStaff);
-  const manageable: Role[] = isSuperAdmin ? ["tenant", "owner", "admin", "super_admin"] : ["tenant"];
+  // Owner and tenant follow from what a person owns and rents, so only the staff roles can be set, and only by a super admin.
+  const manageable: Role[] = isSuperAdmin ? ["admin", "super_admin"] : [];
 
   return (
     <div className="container page">
@@ -89,7 +92,7 @@ export default function PersonDetail() {
             <div className="row" style={{ gap: 6 }}>{person.roles.map((role) => <span key={role} className={`tag${role === "user" ? "" : " tag--brand"}`}>{ROLE_LABEL[role]}</span>)}</div>
             {isSelf && <p className="muted small">You cannot change your own account here.</p>}
             {!isSelf && !mayManage && <p className="muted small">Only a super admin can change an admin account.</p>}
-            {mayManage && (
+            {mayManage && manageable.length > 0 && (
               <ul className="docs">
                 {manageable.map((role) => {
                   const has = person.roles.includes(role);
@@ -102,8 +105,19 @@ export default function PersonDetail() {
                 })}
               </ul>
             )}
-            <p className="muted small">Everyone keeps the base User role. Owners are made automatically when their first property is approved.</p>
+            <p className="muted small">Owner and tenant follow from what a person owns and rents. Everyone keeps the base User role.</p>
           </div>
+
+          {owned.data && owned.data.items.length > 0 && (
+            <div className="panel stack">
+              <h3>Properties owned</h3>
+              <ul className="docs">
+                {owned.data.items.map((property) => (
+                  <li key={property.id}><Link className="link" to={`/admin/properties/${property.id}`}>{property.name}</Link><span className="muted small">{property.address.city}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {mayManage && (
             <div className="panel stack">

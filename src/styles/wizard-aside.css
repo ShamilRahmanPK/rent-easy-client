@@ -1,0 +1,62 @@
+/* The list wizard: the form on the left, a sticky helper (preview, checklist, tips) on the right. */
+.wiz { max-width: 1200px; }
+.wiz__layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
+.wiz__main { min-width: 0; }
+
+@media (min-width: 1100px) {
+  .wiz__layout { grid-template-columns: minmax(0, 800px) 340px; justify-content: center; }
+  .wiz-aside { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; padding-right: 2px; scrollbar-width: thin; }
+}
+
+/* Continue and Back stay in view on long steps. */
+.wiz__footer {
+  position: sticky; bottom: 0; z-index: 10; margin-inline: calc(var(--gutter) * -1); padding: 12px var(--gutter);
+  background: rgba(247, 246, 243, 0.94); backdrop-filter: blur(8px); border-top: 1px solid var(--line);
+  flex-wrap: wrap; gap: 10px 14px;
+}
+@media (min-width: 1100px) { .wiz__footer { margin-inline: 0; padding-inline: 0; } }
+@media (max-width: 560px) {
+  .wiz__footer { gap: 8px; }
+  .wiz__footer .btn { flex: 1 1 auto; justify-content: center; }
+  .wiz__footer .row { width: 100%; justify-content: space-between; }
+}
+
+.wiz-aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.wiz-aside__block { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.wiz-aside__block h4 { font-family: var(--font-body); font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brass); margin: 0; }
+.wiz-aside__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.wiz-aside__hint, .wiz-aside__count { font-size: 12px; color: var(--muted); }
+.wiz-aside__count { font-weight: 600; color: var(--green); }
+
+/* Preview card: the same look as a public listing, but quiet and not clickable. */
+.wiz-aside__card { box-shadow: none; }
+.wiz-aside__card:hover { transform: none; box-shadow: none; }
+.wiz-aside__card .card__photo { aspect-ratio: 16 / 10; }
+.wiz-aside__title { margin-top: 6px; overflow-wrap: anywhere; }
+.wiz-aside__empty { height: 100%; display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; background: linear-gradient(135deg, var(--green-soft), var(--brass-soft)); }
+.wiz-aside__rent { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.wiz-aside__rent b { font-family: var(--font-display); font-weight: 500; font-size: 20px; color: var(--green); }
+
+/* Checklist */
+.wiz-aside__bar { height: 4px; border-radius: 4px; background: var(--line-soft); overflow: hidden; margin-bottom: 8px; }
+.wiz-aside__bar span { display: block; height: 100%; background: var(--green); border-radius: 4px; transition: width 0.25s ease; }
+.wiz-aside__list { list-style: none; margin: 0; padding: 0; }
+.wiz-aside__list li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13px; line-height: 1.4; color: var(--ink); }
+.wiz-aside__list li:first-child { border-top: 0; }
+.wiz-aside__list li.is-done { color: var(--muted); }
+.wiz-aside__tick { flex: none; width: 17px; height: 17px; margin-top: 1px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; }
+.wiz-aside__list li.is-done .wiz-aside__tick { background: var(--ok); border-color: var(--ok); }
+.wiz-aside__jump { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.wiz-aside__jump:hover { text-decoration-color: var(--brass); }
+.wiz-aside__jump:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+
+/* Tips */
+.wiz-aside__block--tips { background: var(--brass-soft); border-color: #e7dcc0; }
+.wiz-aside__tips { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 9px; }
+.wiz-aside__tips li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.45; color: #4b4631; }
+.wiz-aside__tips li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--brass); }
+.wiz-aside__help { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #e7dcc0; font-size: 12.5px; color: #5d573f; }
+
+@media (max-width: 1099px) {
+  .wiz-aside { margin-bottom: 70px; }
+}

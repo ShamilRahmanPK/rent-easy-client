@@ -5,6 +5,7 @@ import { Empty, PageHeader, Spinner } from "../../components/ui";
 import { formatDate, timeAgo } from "../../lib/format";
 import { usePageTitle } from "../../lib/hooks";
 import type { AuditEntry, Page, Property, RentRequest, Tenancy, User } from "../../lib/types";
+import type { Transfer } from "../../lib/transferTypes";
 
 const ACTION_TEXT: Record<string, string> = {
   "property.submit": "submitted a property",
@@ -38,6 +39,17 @@ const ACTION_TEXT: Record<string, string> = {
   "file.delete": "removed a file",
   "file.set_cover": "chose a cover photo",
   "announcement.send": "sent an announcement",
+  "unit.bulk_create": "added many units at once",
+  "transfer.create": "started an ownership transfer",
+  "transfer.accept": "accepted an ownership transfer",
+  "transfer.decline": "declined an ownership transfer",
+  "transfer.approve": "approved an ownership transfer",
+  "transfer.reject": "rejected an ownership transfer",
+  "transfer.cancel": "cancelled an ownership transfer",
+  "transfer.object": "objected to an ownership transfer",
+  "transfer.complete": "completed an ownership transfer",
+  "transfer.add_documents": "added transfer documents",
+  "user.create_tenant": "added a tenant",
 };
 
 const describe = (action: string) => ACTION_TEXT[action] ?? action.replace(/[._]/g, " ");
@@ -47,6 +59,7 @@ export default function ReviewDesk() {
 
   const pending = useQuery({ queryKey: ["admin", "queue"], queryFn: () => api.get<Page<Property>>("/properties", { queue: "pending", pageSize: 8 }) });
   const requests = useQuery({ queryKey: ["admin", "requests"], queryFn: () => api.get<Page<RentRequest>>("/rent-requests", { status: "Pending", pageSize: 1 }) });
+  const transfers = useQuery({ queryKey: ["admin", "transfers"], queryFn: () => api.get<Page<Transfer>>("/transfers", { queue: "review", pageSize: 1 }) });
   const tenancies = useQuery({ queryKey: ["admin", "tenancies"], queryFn: () => api.get<Page<Tenancy>>("/tenancies", { status: "Active", pageSize: 1 }) });
   const people = useQuery({ queryKey: ["admin", "people"], queryFn: () => api.get<Page<User>>("/users", { pageSize: 1 }) });
   const activity = useQuery({ queryKey: ["admin", "activity"], queryFn: () => api.get<Page<AuditEntry>>("/audit-logs", { pageSize: 8 }) });
@@ -58,6 +71,7 @@ export default function ReviewDesk() {
         <div className="stats">
           <div className="stat"><b>{pending.data?.total ?? "-"}</b><span>Waiting for review</span></div>
           <div className="stat"><b>{requests.data?.total ?? "-"}</b><span>Rent requests</span></div>
+          <div className="stat"><b>{transfers.data?.total ?? "-"}</b><span>Ownership transfers to review</span></div>
           <div className="stat"><b>{tenancies.data?.total ?? "-"}</b><span>Active tenancies</span></div>
           <div className="stat"><b>{people.data?.total ?? "-"}</b><span>People</span></div>
         </div>

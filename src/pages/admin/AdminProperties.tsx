@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../api/client";
+import { AsideCard, AsideLinks, AsideRows, AsideTodo, WithAside, useCount } from "../../components/SidePanel";
 import { Empty, PageHeader, Pagination, Photo, Spinner, StatusTag } from "../../components/ui";
 import { formatDate } from "../../lib/format";
 import { useDebounced, usePageTitle } from "../../lib/hooks";
@@ -32,9 +33,48 @@ export default function AdminProperties() {
     placeholderData: (previous) => previous,
   });
 
+  const pick = (changes: { queue?: string; approval?: string; listing?: string }) => {
+    const next = new URLSearchParams(params);
+    for (const key of ["queue", "approval", "listing"] as const) next.delete(key);
+    for (const [key, value] of Object.entries(changes)) if (value) next.set(key, value);
+    setParams(next, { replace: true });
+    setPage(1);
+  };
+  const waiting = useCount("properties", "/properties", { queue: "pending" });
+  const approved = useCount("properties", "/properties", { approval: "Approved" });
+  const rejected = useCount("properties", "/properties", { approval: "Rejected" });
+  const listed = useCount("properties", "/properties", { listing: "Listed" });
+  const archived = useCount("properties", "/properties", { listing: "Archived" });
+  const everything = useCount("properties", "/properties", {});
+
+  const aside = (
+    <>
+      <AsideCard eyebrow="At a glance" title="Properties">
+        <AsideRows rows={[
+          { label: "All properties", value: everything, active: !queue && !approval && !listing, onClick: () => pick({}) },
+          { label: "Waiting for review", value: waiting, tone: waiting ? "warn" : undefined, active: !!queue, onClick: () => pick({ queue: "pending" }) },
+          { label: "Approved", value: approved, active: approval === "Approved", onClick: () => pick({ approval: "Approved" }) },
+          { label: "Rejected", value: rejected, tone: rejected ? "bad" : undefined, active: approval === "Rejected", onClick: () => pick({ approval: "Rejected" }) },
+          { label: "Listed now", value: listed, tone: "ok", active: listing === "Listed", onClick: () => pick({ listing: "Listed" }) },
+          { label: "Archived", value: archived, active: listing === "Archived", onClick: () => pick({ listing: "Archived" }) },
+        ]} />
+      </AsideCard>
+      <AsideCard title="What to check">
+        <AsideTodo check items={[
+          { text: "Photos are real and show this property", hint: "No stock images, no other listings" },
+          { text: "The address matches the map pin", hint: "Open the property and look at the location" },
+          { text: "The ownership document is readable", hint: "The name should match the owner" },
+          { text: "The owner's ID is on file" },
+        ]} />
+        <AsideLinks links={[{ to: "/admin", label: "Review desk" }, { to: "/admin/transfers", label: "Ownership transfers" }, { to: "/admin/audit", label: "Audit log" }]} />
+      </AsideCard>
+    </>
+  );
+
   return (
     <div className="container page">
       <PageHeader eyebrow="Admin" title="Properties" subtitle="Every property on the platform." />
+      <WithAside aside={aside}>
       <div className="stack">
         <div className="row">
           <div className="field grow" style={{ minWidth: 220 }}>
@@ -83,6 +123,7 @@ export default function AdminProperties() {
         )}
         {list.data && <Pagination page={list.data.page} totalPages={list.data.totalPages} total={list.data.total} onPage={setPage} />}
       </div>
+      </WithAside>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FURNISHING, formatDate, formatMoney, isReadyToMove, labelOf } from "../lib/format";
+import { FURNISHING, formatDate, formatMoney, isReadyToMove, labelOf, unitTypeLabel } from "../lib/format";
 import type { ListingCard as Card } from "../lib/types";
 
 // One home. The whole card opens the home; the arrows flip through its photos without leaving the page.
@@ -17,6 +17,17 @@ export function ListingCard({ item, currency }: { item: Card; currency: string }
   if (item.furnishing !== "Unfurnished") chips.push(labelOf(FURNISHING, item.furnishing));
   if (item.petsAllowed) chips.push("Pets allowed");
 
+  // A home shows its bedrooms and bathrooms; a room, a bedspace or a shop shows what it is instead.
+  const type = item.unitType;
+  const facts =
+    type === "commercial" || type === "bedspace"
+      ? `${unitTypeLabel(type, item.commercialUse)} · ${item.floorArea} m²`
+      : type === "room"
+        ? `Room · ${item.bathrooms} ba · ${item.floorArea} m²`
+        : `${item.bedrooms === 0 ? "Studio" : `${item.bedrooms} bd`} · ${item.bathrooms} ba · ${item.floorArea} m²`;
+  // A flat is named after its building already; for older listings the building name is added to the place line.
+  const building = item.property.kind === "flat" && item.property.buildingName && item.property.buildingName !== item.property.name ? `${item.property.buildingName} · ` : "";
+
   return (
     <article className="card">
       <div className="card__photo">
@@ -32,10 +43,10 @@ export function ListingCard({ item, currency }: { item: Card; currency: string }
       <div className="card__body">
         <h3 className="card__title"><Link to={`/residences/${item.id}`}>{item.property.name}, {item.unitNumber}</Link></h3>
         <div className="card__loc">
-          {item.property.city}{item.property.landmark ? ` · Near ${item.property.landmark.replace(/^near\s+/i, "")}` : ""}
+          {building}{item.property.city}{item.property.landmark ? ` · Near ${item.property.landmark.replace(/^near\s+/i, "")}` : ""}
         </div>
         <div className="card__facts">
-          {item.bedrooms === 0 ? "Studio" : `${item.bedrooms} bd`} · {item.bathrooms} ba · {item.floorArea} m²
+          {facts}
         </div>
         <div className="card__chips">{chips.slice(0, 3).map((chip) => <span key={chip} className="chip">{chip}</span>)}</div>
         <div className="card__price">

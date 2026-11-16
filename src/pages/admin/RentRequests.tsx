@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import { useToast } from "../../components/Toast";
+import { AsideCard, AsideLinks, AsideRows, AsideTodo, WithAside, useCount } from "../../components/SidePanel";
 import { Empty, Field, Modal, PageHeader, Pagination, Spinner, StatusTag, Tabs } from "../../components/ui";
 import { formatDate, formatMoney } from "../../lib/format";
 import { useCurrency } from "../../lib/currency";
@@ -39,9 +40,36 @@ export default function RentRequests() {
     onError: toast.error,
   });
 
+  const pending = useCount("rent-requests", "/rent-requests", { status: "Pending" });
+  const approved = useCount("rent-requests", "/rent-requests", { status: "Approved" });
+  const rejected = useCount("rent-requests", "/rent-requests", { status: "Rejected" });
+  const pickStatus = (id: string) => { setStatus(id); setPage(1); };
+
+  const aside = (
+    <>
+      <AsideCard eyebrow="At a glance" title="Rent requests">
+        <AsideRows rows={[
+          { label: "Pending", value: pending, tone: pending ? "warn" : undefined, active: status === "Pending", onClick: () => pickStatus("Pending") },
+          { label: "Approved", value: approved, tone: "ok", active: status === "Approved", onClick: () => pickStatus("Approved") },
+          { label: "Rejected", value: rejected, active: status === "Rejected", onClick: () => pickStatus("Rejected") },
+          { label: "All", active: status === "all", onClick: () => pickStatus("all") },
+        ]} />
+      </AsideCard>
+      <AsideCard title="What to check">
+        <AsideTodo check items={[
+          { text: "The person has an ID on file", hint: "Requests need it, but open their profile to check it looks right." },
+          { text: "The message makes sense", hint: "Move-in date, questions, and anything about pets or guests." },
+          { text: "The home is still the right one", hint: "Approving it cancels other pending requests for the same home." },
+        ]} />
+        <AsideLinks links={[{ to: "/admin/tenancies", label: "Tenancies" }, { to: "/admin/people", label: "People" }, { to: "/admin/audit", label: "Audit log" }]} />
+      </AsideCard>
+    </>
+  );
+
   return (
     <div className="container page">
       <PageHeader eyebrow="Admin" title="Rent requests" subtitle="People who asked to rent a unit. Approving links them as the tenant." />
+      <WithAside aside={aside}>
       <div className="stack">
         <Tabs tabs={[{ id: "Pending", label: "Pending" }, { id: "Approved", label: "Approved" }, { id: "Rejected", label: "Rejected" }, { id: "all", label: "All" }]} value={status} onChange={(id) => { setStatus(id); setPage(1); }} />
         {list.isLoading && <Spinner />}
@@ -74,6 +102,7 @@ export default function RentRequests() {
         )}
         {list.data && <Pagination page={list.data.page} totalPages={list.data.totalPages} total={list.data.total} onPage={setPage} />}
       </div>
+      </WithAside>
 
       {deciding && (
         <Modal title={deciding.action === "approve" ? "Approve this request" : "Reject this request"} onClose={() => setDeciding(null)}>

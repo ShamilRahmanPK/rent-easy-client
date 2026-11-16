@@ -131,6 +131,7 @@ function AccountMenu({ user }: { user: User }) {
           </div>
           <Link to="/account" className="menu__item" onClick={() => setOpen(false)}>My profile</Link>
           <Link to="/my-rentals" className="menu__item" onClick={() => setOpen(false)}>My rentals</Link>
+          <Link to="/transfers" className="menu__item" onClick={() => setOpen(false)}>Ownership transfers</Link>
           <Link to="/notifications" className="menu__item" onClick={() => setOpen(false)}>Notifications</Link>
           <button
             type="button"
@@ -251,6 +252,7 @@ function SiteFooter() {
                 <>
                   <li><Link to="/account">My profile</Link></li>
                   <li><Link to="/my-rentals">My rentals</Link></li>
+                  <li><Link to="/transfers">Ownership transfers</Link></li>
                   <li><Link to="/notifications">Notifications</Link></li>
                 </>
               ) : (
@@ -288,11 +290,12 @@ export function AdminLayout() {
   const queue = useQuery({
     queryKey: ["admin", "counts"],
     queryFn: async () => {
-      const [pending, requests] = await Promise.all([
+      const [pending, requests, transfers] = await Promise.all([
         api.get<Page<unknown>>("/properties", { queue: "pending", pageSize: 1 }),
         api.get<Page<unknown>>("/rent-requests", { status: "Pending", pageSize: 1 }),
+        api.get<Page<unknown>>("/transfers", { queue: "review", pageSize: 1 }),
       ]);
-      return { pending: pending.total, requests: requests.total };
+      return { pending: pending.total, requests: requests.total, transfers: transfers.total };
     },
     refetchInterval: 60_000,
   });
@@ -305,6 +308,7 @@ export function AdminLayout() {
           { to: "/admin/properties", label: "Properties" },
           { to: "/admin/rent-requests", label: "Rent requests", count: queue.data?.requests },
           { to: "/admin/tenancies", label: "Tenancies" },
+          { to: "/admin/transfers", label: "Transfers", count: queue.data?.transfers },
           { to: "/admin/people", label: "People" },
           { to: "/admin/announcements", label: "Announcements" },
           { to: "/admin/audit", label: "Audit log" },

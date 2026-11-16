@@ -1,0 +1,54 @@
+/* A list on the left and a sticky helper panel on the right. Under 1100px the panel moves below the list. */
+.withaside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.withaside__main { min-width: 0; }
+.withaside__aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (min-width: 1100px) {
+  .withaside { grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; }
+  .withaside__aside { position: sticky; top: 84px; }
+}
+
+.aside { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 14px; }
+.aside--brand { background: var(--green); border-color: var(--green); color: var(--green-ink); }
+.aside--brand .aside__title, .aside--brand .aside__text { color: var(--green-ink); }
+.aside--brand .btn { background: var(--green-ink); color: var(--green); border-color: var(--green-ink); }
+.aside__title { font-family: var(--font-display); font-size: 16px; line-height: 1.25; margin: 0 0 10px; font-weight: 500; }
+.aside__eyebrow { font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brass); margin-bottom: 4px; }
+.aside__text { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 0 0 12px; }
+.aside__actions { display: flex; flex-direction: column; gap: 8px; }
+.aside__actions .btn { text-align: center; }
+
+.aside__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; counter-reset: step; }
+.aside__steps li { position: relative; padding-left: 30px; counter-increment: step; }
+.aside__steps li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 21px; height: 21px; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: 11.5px; font-weight: 600; display: grid; place-items: center; }
+.aside__steps b { display: block; font-size: 13px; font-weight: 600; }
+.aside__steps span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+
+.aside__rows { display: flex; flex-direction: column; margin: 0 -6px; }
+.aside__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 6px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 13.5px; text-align: left; color: var(--ink); }
+.aside__row + .aside__row { border-top: 1px solid var(--line-soft); }
+button.aside__row { cursor: pointer; }
+button.aside__row:hover { background: var(--green-soft); }
+.aside__row--on { background: var(--green-soft); font-weight: 600; }
+.aside__num { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 22px; text-align: right; }
+.aside__num--warn { color: #7a5a14; }
+.aside__num--bad { color: var(--danger); }
+.aside__num--ok { color: var(--ok); }
+
+.aside__bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--line-soft); margin: 4px 0 8px; }
+.aside__bar span { display: block; height: 100%; }
+.aside__bar .tone-ok { background: var(--ok); }
+.aside__bar .tone-brass { background: var(--brass); }
+.aside__bar .tone-line { background: #cfcbbf; }
+.aside__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.aside__legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+
+.aside__todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.aside__todo li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 1.45; }
+.aside__todo svg { margin-top: 2px; color: var(--brass); }
+.aside__todo--check svg { color: var(--green); }
+.aside__todo small { display: block; color: var(--muted); font-size: 12px; }
+.aside__ok { color: var(--ok); font-size: 13px; }
+.aside__links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; }
+
+.statline { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.statline b { color: var(--ink); font-weight: 600; }

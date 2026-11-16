@@ -6,9 +6,12 @@ import { useAuth } from "../auth/AuthContext";
 import { DocumentsPanel, PhotosPanel } from "../components/FilesPanel";
 import { PropertyFields, payloadFromValues, valuesFromProperty } from "../components/PropertyFields";
 import { useToast } from "../components/Toast";
+import { BulkUnitsModal } from "../components/BulkUnitsModal";
+import { KindBadge } from "../components/KindPicker";
+import TransferOwnershipButton from "../components/TransferOwnershipButton";
 import { UnitModal } from "../components/UnitModal";
 import { Alert, ConfirmModal, DescriptionList, Empty, Field, Modal, PageHeader, Spinner, StatusTag, Tabs } from "../components/ui";
-import { AMENITIES, PROPERTY_TYPES, UNIT_TYPES, formatDate, formatMoney, labelOf } from "../lib/format";
+import { AMENITIES, KIND_LABEL, PROPERTY_TYPES, RENT_MODE_LABEL, formatDate, formatMoney, labelOf, showsBedroomsLabel, unitTypeLabel } from "../lib/format";
 import { useCurrency } from "../lib/currency";
 import { usePageTitle } from "../lib/hooks";
 import type { Property, Unit } from "../lib/types";
@@ -24,6 +27,7 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
   const currency = useCurrency();
 
   const [unitModal, setUnitModal] = useState<{ unit?: Unit } | null>(null);
+  const [bulkModal, setBulkModal] = useState(false);
   const [photoUnit, setPhotoUnit] = useState<Unit | null>(null);
   const [deleteUnit, setDeleteUnit] = useState<Unit | null>(null);
   const [rejecting, setRejecting] = useState(false);
@@ -135,10 +139,10 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
     <div className="container page">
       <p className="small" style={{ marginBottom: 12 }}><Link className="link" to={base}>← {admin ? "All properties" : "My properties"}</Link></p>
       <PageHeader
-        eyebrow={`${property.code} · ${labelOf(PROPERTY_TYPES, property.propertyType)}`}
+        eyebrow={`${property.code} · ${KIND_LABEL[property.kind]} · ${labelOf(PROPERTY_TYPES, property.propertyType)}`}
         title={property.name}
         subtitle={`${property.address.street}, ${property.address.city}`}
-        actions={<><StatusTag value={property.approvalStatus} label={`Approval: ${property.approvalStatus}`} /><StatusTag value={property.listingStatus} label={`Listing: ${property.listingStatus}`} /></>}
+        actions={<><StatusTag value={property.approvalStatus} label={`Approval: ${property.approvalStatus}`} /><StatusTag value={property.listingStatus} label={`Listing: ${property.listingStatus}`} />{!admin && property.approvalStatus === "Approved" && property.listingStatus !== "Archived" && <TransferOwnershipButton property={{ id: property.id, name: property.name }} />}</>}
       />
 
       <div className="stack stack--lg">
@@ -147,7 +151,7 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
             { id: "overview", label: "Overview" },
             { id: "details", label: "Details" },
             { id: "photos", label: `Photos and documents` },
-            { id: "units", label: `Units (${property.totalUnits})` },
+            { id: "units", label: `${property.rentMode === "by_room" ? "Rooms" : "Units"} (${property.totalUnits})` },
           ]}
           value={tab}
           onChange={setTab}
@@ -172,6 +176,10 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
                 {property.description && <p className="prewrap">{property.description}</p>}
                 <DescriptionList
                   rows={[
+                    ["Listed as", <KindBadge key="k" kind={property.kind} rentMode={property.rentMode} />],
+                    ...(property.kind !== "building" ? ([["How it is rented", RENT_MODE_LABEL[property.rentMode]]] as [string, React.ReactNode][]) : []),
+                    ...(property.kind === "flat" ? ([["Building", property.buildingName], ["Association dues", property.associationDues !== null ? `${formatMoney(property.associationDues, currency)} per month` : null]] as [string, React.ReactNode][]) : []),
+                    ...(property.kind === "house" ? ([["Lot area", property.lotArea !== null ? `${property.lotArea} m²` : null]] as [string, React.ReactNode][]) : []),
                     ["Address", `${property.address.street}, ${property.address.city}, ${property.address.province}, ${property.address.country}`],
                     ["Year built", property.yearBuilt],
                     ["Floors", property.totalFloors],
@@ -272,20 +280,28 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
         {tab === "units" && (
           <section className="stack">
             <div className="row row--between">
-              <div><h3>Units</h3><p className="muted">The homes inside this property. Tenants rent units, so rent, rooms and photos live here.</p></div>
-              {property.listingStatus !== "Archived" && <button type="button" className="btn" onClick={() => setUnitModal({})}>Add a unit</button>}
+              <div>
+                <h3>{property.rentMode === "by_room" ? "Rooms" : "Units"}</h3>
+                <p className="muted">{property.rentMode === "by_room" ? "Each room or bedspace is rented on its own, so rent and photos live here." : "The homes inside this property. Tenants rent units, so rent, rooms and photos live here."}</p>
+              </div>
+              {property.listingStatus !== "Archived" && (
+                <span className="row">
+                  {property.kind === "building" && <button type="button" className="btn btn--ghost" onClick={() => setBulkModal(true)}>Add many units</button>}
+                  <button type="button" className="btn" onClick={() => setUnitModal({})}>{property.rentMode === "by_room" ? "Add a room" : "Add a unit"}</button>
+                </span>
+              )}
             </div>
             {(property.units?.length ?? 0) === 0 ? (
-              <Empty title="No units yet"><p>Add the first unit with its rent and rooms so it can be rented.</p></Empty>
+              <Empty title={property.rentMode === "by_room" ? "No rooms yet" : "No units yet"}><p>{property.rentMode === "by_room" ? "Add the first room or bedspace with its rent so it can be rented." : "Add the first unit with its rent and rooms so it can be rented."}</p></Empty>
             ) : (
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th>Unit</th><th>Rooms</th><th>Area</th><th>Rent</th><th>Status</th><th>Photos</th><th></th></tr></thead>
+                  <thead><tr><th>{property.rentMode === "by_room" ? "Room" : "Unit"}</th><th>Rooms</th><th>Area</th><th>Rent</th><th>Status</th><th>Photos</th><th></th></tr></thead>
                   <tbody>
                     {property.units!.map((unit) => (
                       <tr key={unit.id}>
-                        <td><span className="title">{unit.unitNumber}</span><br /><span className="muted small">{unit.code} · {labelOf(UNIT_TYPES, unit.unitType)}</span></td>
-                        <td className="nowrap">{unit.bedrooms} bd · {unit.bathrooms} ba</td>
+                        <td><span className="title">{unit.unitNumber}</span><br /><span className="muted small">{unit.code} · {unitTypeLabel(unit.unitType, unit.commercialUse)}</span></td>
+                        <td className="nowrap">{showsBedroomsLabel(unit)}</td>
                         <td className="nowrap">{unit.floorArea} m²</td>
                         <td className="nowrap">{formatMoney(unit.monthlyRent, currency)}</td>
                         <td><StatusTag value={unit.status} /></td>
@@ -312,8 +328,9 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
       </div>
 
       {unitModal && (
-        <UnitModal propertyId={id} unit={unitModal.unit} onClose={() => setUnitModal(null)} onSaved={() => { setUnitModal(null); refresh(); }} />
+        <UnitModal propertyId={id} unit={unitModal.unit} kind={property.kind} rentMode={property.rentMode} onClose={() => setUnitModal(null)} onSaved={() => { setUnitModal(null); refresh(); }} />
       )}
+      {bulkModal && <BulkUnitsModal propertyId={id} onClose={() => setBulkModal(false)} onSaved={() => { setBulkModal(false); refresh(); }} />}
       {photoUnit && (
         <Modal title={`Photos of unit ${photoUnit.unitNumber}`} onClose={() => setPhotoUnit(null)} wide>
           <PhotosPanel

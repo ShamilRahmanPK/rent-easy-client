@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import "../styles/kinds.css";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ListingCard } from "../components/ListingCard";
+import { AsideCard, AsideRows, AsideSteps, WithAside } from "../components/SidePanel";
 import { Alert, CheckGroup, Empty, Pagination, Spinner } from "../components/ui";
-import { AMENITIES, FURNISHING, PROPERTY_TYPES } from "../lib/format";
+import { AMENITIES, FURNISHING, PROPERTY_TYPES, RENTAL_TYPES } from "../lib/format";
 import { FALLBACK_CURRENCY } from "../lib/currency";
 import { useDebounced, usePageTitle } from "../lib/hooks";
 import type { ListingCard as Card, Page, PublicFilters } from "../lib/types";
@@ -46,6 +48,7 @@ export default function Listings() {
     bedrooms: get("bedrooms"),
     bathrooms: get("bathrooms"),
     propertyType: get("propertyType"),
+    rentalType: get("rentalType"),
     furnishing: get("furnishing"),
     amenities: get("amenities"),
     sort: get("sort") || "newest",
@@ -55,8 +58,11 @@ export default function Listings() {
   const listings = useQuery({ queryKey: ["public", "listings", query], queryFn: () => api.get<ListingPage>("/public/listings", query), placeholderData: (previous) => previous });
 
   const amenities = query.amenities ? query.amenities.split(",") : [];
+  // Several kinds of place can be chosen at once; they travel in the address as rentalType=room,commercial.
+  const rentalTypes = query.rentalType ? query.rentalType.split(",") : [];
+  const toggleRentalType = (value: string) => update({ rentalType: (rentalTypes.includes(value) ? rentalTypes.filter((item) => item !== value) : [...rentalTypes, value]).join(",") });
   const extraCount = ["bathrooms", "furnishing", "amenities"].filter((key) => get(key)).length;
-  const anyFilter = ["city", "minRent", "maxRent", "bedrooms", "bathrooms", "propertyType", "furnishing", "amenities"].some((key) => get(key));
+  const anyFilter = ["city", "minRent", "maxRent", "bedrooms", "bathrooms", "propertyType", "rentalType", "furnishing", "amenities"].some((key) => get(key));
   const currency = listings.data?.currency ?? FALLBACK_CURRENCY;
 
   return (
@@ -77,6 +83,13 @@ export default function Listings() {
             </select>
           </div>
         </div>
+      </div>
+
+      <div className="pills" role="group" aria-label="Kind of place" style={{ marginBottom: 12 }}>
+        {RENTAL_TYPES.map((type) => {
+          const on = rentalTypes.includes(type.value);
+          return <button key={type.value} type="button" className={`pill pill--btn${on ? " pill--on" : ""}`} aria-pressed={on} onClick={() => toggleRentalType(type.value)}>{type.label}</button>;
+        })}
       </div>
 
       <div role="search" className="toolbar">
@@ -144,7 +157,28 @@ export default function Listings() {
         </p>
       )}
 
-      <section aria-live="polite" style={{ marginTop: 20 }}>
+      <div style={{ marginTop: 20 }}>
+      <WithAside aside={
+        <>
+          <AsideCard eyebrow="Renting made simple" title="How renting works">
+            <AsideSteps steps={[
+              { title: "Find a home", text: "Filter by city, rent and kind of place, then open a home to see photos and the map." },
+              { title: "Send a request", text: "Sign in, add your ID once, and tell us when you would like to move in." },
+              { title: "We confirm", text: "Our team checks the request and links you to the home. Then you move in." },
+            ]} />
+          </AsideCard>
+          {filters.data && filters.data.cityCounts.length > 0 && (
+            <AsideCard title="Popular cities">
+              <AsideRows rows={filters.data.cityCounts.slice(0, 6).map((entry) => ({ label: entry.city, value: entry.count, active: query.city === entry.city, onClick: () => update({ city: query.city === entry.city ? undefined : entry.city }) }))} />
+            </AsideCard>
+          )}
+          <AsideCard brand title="Have a property?">
+            <p className="aside__text">List it for free. Every property is checked by our team, so renters trust what they see.</p>
+            <Link className="btn" to="/list">List your property</Link>
+          </AsideCard>
+        </>
+      }>
+      <section aria-live="polite">
         {listings.isLoading && <Spinner />}
         {listings.isError && <Alert>We could not load the listings. Please try again in a moment.</Alert>}
         {listings.data && listings.data.items.length === 0 && (
@@ -161,6 +195,8 @@ export default function Listings() {
           <Pagination page={listings.data.page} totalPages={listings.data.totalPages} total={listings.data.total} onPage={(page) => { update({ page: String(page) }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
         )}
       </section>
+      </WithAside>
+      </div>
     </div>
   );
 }

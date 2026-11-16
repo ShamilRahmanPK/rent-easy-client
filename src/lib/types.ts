@@ -47,6 +47,10 @@ export interface FileItem {
   downloadUrl: string | null;
 }
 
+export type PropertyKind = "house" | "flat" | "building";
+export type RentMode = "whole" | "by_room";
+export type CommercialUse = "retail" | "office" | "warehouse" | "other";
+
 export interface Unit {
   id: string;
   code: string;
@@ -54,6 +58,7 @@ export interface Unit {
   unitNumber: string;
   floor: number | null;
   unitType: string;
+  commercialUse?: CommercialUse | null;
   bedrooms: number;
   bathrooms: number;
   floorArea: number;
@@ -78,6 +83,11 @@ export interface Property {
   code: string;
   name: string;
   propertyType: string;
+  kind: PropertyKind;
+  rentMode: RentMode;
+  buildingName: string | null;
+  associationDues: number | null;
+  lotArea: number | null;
   description: string | null;
   address: { street: string; city: string; province: string; postalCode: string | null; landmark: string | null; country: string };
   location: { latitude: number; longitude: number } | null;
@@ -105,6 +115,7 @@ export interface ListingCard {
   code: string;
   unitNumber: string;
   unitType: string;
+  commercialUse?: CommercialUse | null;
   bedrooms: number;
   bathrooms: number;
   floorArea: number;
@@ -116,7 +127,7 @@ export interface ListingCard {
   utilities: "NotIncluded" | "Partly" | "AllIncluded";
   petsAllowed: boolean;
   minLeaseMonths: number | null;
-  property: { id: string; code: string; name: string; propertyType: string; city: string; province: string; landmark: string | null; country: string };
+  property: { id: string; code: string; name: string; propertyType: string; kind?: PropertyKind; buildingName?: string | null; city: string; province: string; landmark: string | null; country: string };
 }
 
 export interface ListingDetail {
@@ -129,6 +140,9 @@ export interface ListingDetail {
     code: string;
     name: string;
     propertyType: string;
+    kind?: PropertyKind;
+    buildingName?: string | null;
+    associationDues?: number | null;
     description: string | null;
     address: { street: string; city: string; province: string; postalCode: string | null; landmark: string | null; country: string };
     location: { latitude: number; longitude: number } | null;

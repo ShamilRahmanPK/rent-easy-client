@@ -1,11 +1,17 @@
 import { useState } from "react";
-import type { Property } from "../lib/types";
-import { AMENITIES, PROPERTY_TYPES } from "../lib/format";
+import type { Property, PropertyKind, RentMode } from "../lib/types";
+import { AMENITIES, KIND_LABEL, PROPERTY_TYPES, RENT_MODE_LABEL, propertyTypesFor } from "../lib/format";
 import { findPlace } from "../lib/places";
 import { LazyMapPicker } from "./MapLazy";
 import { CheckGroup, Field } from "./ui";
 
 export interface PropertyFormValues {
+  // What it is and how it is rented are fixed once the property exists; they are shown, not edited.
+  kind: PropertyKind;
+  rentMode: RentMode;
+  buildingName: string;
+  associationDues: string;
+  lotArea: string;
   name: string;
   propertyType: string;
   description: string;
@@ -24,6 +30,11 @@ export interface PropertyFormValues {
 }
 
 export const emptyProperty: PropertyFormValues = {
+  kind: "building",
+  rentMode: "whole",
+  buildingName: "",
+  associationDues: "",
+  lotArea: "",
   name: "",
   propertyType: "apartment_building",
   description: "",
@@ -43,6 +54,11 @@ export const emptyProperty: PropertyFormValues = {
 
 export function valuesFromProperty(property: Property): PropertyFormValues {
   return {
+    kind: property.kind,
+    rentMode: property.rentMode,
+    buildingName: property.buildingName ?? "",
+    associationDues: property.associationDues !== null && property.associationDues !== undefined ? String(property.associationDues) : "",
+    lotArea: property.lotArea !== null && property.lotArea !== undefined ? String(property.lotArea) : "",
     name: property.name,
     propertyType: property.propertyType,
     description: property.description ?? "",
@@ -69,6 +85,9 @@ export function payloadFromValues(values: PropertyFormValues) {
   return {
     name: values.name.trim(),
     propertyType: values.propertyType,
+    buildingName: values.kind === "flat" ? text(values.buildingName) : null,
+    associationDues: values.kind === "flat" ? number(values.associationDues) : null,
+    lotArea: values.kind === "house" ? number(values.lotArea) : null,
     description: text(values.description),
     streetAddress: values.streetAddress.trim(),
     city: values.city.trim(),
@@ -91,7 +110,8 @@ export function PropertyFields({ initial, busy, submitLabel, onSubmit }: { initi
   const place = findPlace(values.city);
   const cityCenter = place ? { latitude: place.latitude, longitude: place.longitude } : undefined;
   const onlyOneCoordinate = (values.latitude === "") !== (values.longitude === "");
-  const valid = values.name.trim() && values.streetAddress.trim() && values.city.trim() && values.province.trim() && values.country.trim() && !onlyOneCoordinate;
+  const typeOptions = PROPERTY_TYPES.filter((type) => propertyTypesFor(values.kind).includes(type.value));
+  const valid = values.name.trim() && (values.kind !== "flat" || values.buildingName.trim()) && values.streetAddress.trim() && values.city.trim() && values.province.trim() && values.country.trim() && !onlyOneCoordinate;
 
   return (
     <form
@@ -101,16 +121,26 @@ export function PropertyFields({ initial, busy, submitLabel, onSubmit }: { initi
         onSubmit(values);
       }}
     >
+      <p className="muted small">{KIND_LABEL[values.kind]}{values.kind !== "building" ? ` · ${RENT_MODE_LABEL[values.rentMode]}` : ""}. This cannot be changed once units are listed.</p>
       <div className="grid-2">
         <Field label="Property name">{(id) => <input id={id} className="input" required maxLength={120} placeholder="Sunrise Tower" value={values.name} onChange={set("name")} />}</Field>
         <Field label="Property type">
           {(id) => (
             <select id={id} className="select" value={values.propertyType} onChange={set("propertyType")}>
-              {PROPERTY_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+              {typeOptions.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
             </select>
           )}
         </Field>
       </div>
+      {values.kind === "flat" && (
+        <div className="grid-2">
+          <Field label="Name of the building">{(id) => <input id={id} className="input" required maxLength={120} value={values.buildingName} onChange={set("buildingName")} />}</Field>
+          <Field label="Association dues per month (optional)">{(id) => <input id={id} className="input" type="number" min={0} step="0.01" value={values.associationDues} onChange={set("associationDues")} />}</Field>
+        </div>
+      )}
+      {values.kind === "house" && (
+        <div className="grid-2"><Field label="Lot area (m², optional)">{(id) => <input id={id} className="input" type="number" min={0} step="0.01" value={values.lotArea} onChange={set("lotArea")} />}</Field></div>
+      )}
       <Field label="Description" hint="Shown on the listing. Up to 2,000 characters.">{(id) => <textarea id={id} className="textarea" maxLength={2000} value={values.description} onChange={set("description")} />}</Field>
 
       <div className="stack stack--sm">
@@ -134,7 +164,7 @@ export function PropertyFields({ initial, busy, submitLabel, onSubmit }: { initi
       </div>
 
       <div className="stack stack--sm">
-        <h3>The building</h3>
+        <h3>{values.kind === "house" ? "The house" : values.kind === "flat" ? "The building around it" : "The building"}</h3>
         <div className="grid-3">
           <Field label="Year built">{(id) => <input id={id} className="input" inputMode="numeric" value={values.yearBuilt} onChange={set("yearBuilt")} />}</Field>
           <Field label="Total floors">{(id) => <input id={id} className="input" inputMode="numeric" value={values.totalFloors} onChange={set("totalFloors")} />}</Field>

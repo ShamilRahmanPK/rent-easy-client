@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import { useToast } from "../../components/Toast";
+import { AsideCard, AsideLinks, AsideRows, AsideTodo, WithAside, useCount } from "../../components/SidePanel";
 import { Alert, Empty, Field, Modal, PageHeader, Pagination, Spinner, StatusTag } from "../../components/ui";
 import { ROLE_LABEL, formatDate } from "../../lib/format";
 import { useDebounced, usePageTitle } from "../../lib/hooks";
@@ -67,9 +68,41 @@ export default function People() {
     placeholderData: (previous) => previous,
   });
 
+  const everyone = useCount("people", "/users", {});
+  const owners = useCount("people", "/users", { role: "owner" });
+  const tenants = useCount("people", "/users", { role: "tenant" });
+  const admins = useCount("people", "/users", { role: "admin" });
+  const superAdmins = useCount("people", "/users", { role: "super_admin" });
+  const suspended = useCount("people", "/users", { status: "Suspended" });
+  const pick = (nextRole: string, nextStatus: string) => { setRole(nextRole); setStatus(nextStatus); setPage(1); };
+
+  const aside = (
+    <>
+      <AsideCard eyebrow="At a glance" title="People">
+        <AsideRows rows={[
+          { label: "Everyone", value: everyone, active: !role && !status, onClick: () => pick("", "") },
+          { label: "Owners", value: owners, active: role === "owner" && !status, onClick: () => pick("owner", "") },
+          { label: "Tenants", value: tenants, active: role === "tenant" && !status, onClick: () => pick("tenant", "") },
+          { label: "Admins", value: admins, active: role === "admin" && !status, onClick: () => pick("admin", "") },
+          { label: "Super admins", value: superAdmins, active: role === "super_admin" && !status, onClick: () => pick("super_admin", "") },
+          { label: "Suspended", value: suspended, tone: suspended ? "bad" : undefined, active: status === "Suspended", onClick: () => pick("", "Suspended") },
+        ]} />
+      </AsideCard>
+      <AsideCard title="Good to know">
+        <AsideTodo check items={[
+          { text: "Owner and tenant are automatic", hint: "They follow from what a person owns and rents, so nobody sets them by hand." },
+          { text: "Check the ID before linking a tenant", hint: "Open the person to see their ID details and copy." },
+          { text: "Suspend instead of deleting", hint: "Their history stays, and they are signed out at once." },
+        ]} />
+        <AsideLinks links={[{ to: "/admin/tenancies", label: "Tenancies" }, { to: "/admin/rent-requests", label: "Rent requests" }, { to: "/admin/audit", label: "Audit log" }]} />
+      </AsideCard>
+    </>
+  );
+
   return (
     <div className="container page">
       <PageHeader eyebrow="Admin" title="People" subtitle="Everyone with an account." actions={<span className="row">{isSuperAdmin && <button type="button" className="btn btn--ghost" onClick={() => setAdding(true)}>Add an admin</button>}<button type="button" className="btn" onClick={() => setAddingTenant(true)}>Add a tenant</button></span>} />
+      <WithAside aside={aside}>
       <div className="stack">
         <div className="row">
           <div className="field grow" style={{ minWidth: 220 }}>
@@ -110,6 +143,7 @@ export default function People() {
         )}
         {list.data && <Pagination page={list.data.page} totalPages={list.data.totalPages} total={list.data.total} onPage={setPage} />}
       </div>
+      </WithAside>
       {adding && <StaffModal onClose={() => setAdding(false)} />}
       {addingTenant && <AddTenantModal onClose={() => setAddingTenant(false)} />}
     </div>

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { useToast } from "../../components/Toast";
+import { AsideCard, AsideLinks, AsideRows, AsideTodo, WithAside, useCount } from "../../components/SidePanel";
 import { ConfirmModal, Empty, Field, Modal, PageHeader, Pagination, Spinner, StatusTag, Tabs } from "../../components/ui";
 import { formatDate, formatMoney } from "../../lib/format";
 import { useCurrency } from "../../lib/currency";
@@ -120,9 +121,35 @@ export default function Tenancies() {
     },
   });
 
+  const active = useCount("tenancies", "/tenancies", { status: "Active" });
+  const ended = useCount("tenancies", "/tenancies", { status: "Ended" });
+  const pickStatus = (id: string) => { setStatus(id); setPage(1); };
+
+  const aside = (
+    <>
+      <AsideCard eyebrow="At a glance" title="Tenancies">
+        <AsideRows rows={[
+          { label: "Active", value: active, tone: "ok", active: status === "Active", onClick: () => pickStatus("Active") },
+          { label: "Ended", value: ended, active: status === "Ended", onClick: () => pickStatus("Ended") },
+          { label: "All", value: active !== undefined && ended !== undefined ? active + ended : undefined, active: status === "all", onClick: () => pickStatus("all") },
+        ]} />
+      </AsideCard>
+      <AsideCard title="What to check">
+        <AsideTodo check items={[
+          { text: "The start date matches the signed lease" },
+          { text: "The tenant has an ID on file", hint: "It is needed before they can be linked to a home." },
+          { text: "Ending a tenancy frees the home", hint: "It becomes vacant and visible to renters again. This cannot be undone." },
+          { text: "Deposits are settled outside RentEasy", hint: "The platform does not hold money." },
+        ]} />
+        <AsideLinks links={[{ to: "/admin/rent-requests", label: "Rent requests" }, { to: "/admin/people", label: "People" }, { to: "/admin/audit", label: "Audit log" }]} />
+      </AsideCard>
+    </>
+  );
+
   return (
     <div className="container page">
       <PageHeader eyebrow="Admin" title="Tenancies" subtitle="Who rents which unit." actions={<span className="row"><button type="button" className="btn btn--ghost" onClick={() => setAdding(true)}>Add a new tenant</button><button type="button" className="btn" onClick={() => setLinking(true)}>Link a tenant</button></span>} />
+      <WithAside aside={aside}>
       <div className="stack">
         <Tabs tabs={[{ id: "Active", label: "Active" }, { id: "Ended", label: "Ended" }, { id: "all", label: "All" }]} value={status} onChange={(id) => { setStatus(id); setPage(1); }} />
         {list.isLoading && <Spinner />}
@@ -148,6 +175,7 @@ export default function Tenancies() {
         )}
         {list.data && <Pagination page={list.data.page} totalPages={list.data.totalPages} total={list.data.total} onPage={setPage} />}
       </div>
+      </WithAside>
       {adding && <AddTenantModal onClose={() => setAdding(false)} />}
       {linking && <LinkTenantModal onClose={() => setLinking(false)} onDone={() => { setLinking(false); refresh(); }} />}
       {ending && <ConfirmModal title="End this tenancy?" danger confirmLabel="End tenancy" busy={end.isPending} message={<p>{ending.tenant?.fullName} will no longer be the tenant of unit {ending.unit.unitNumber}. The unit becomes vacant and the tenant role is removed if it is their only tenancy.</p>} onConfirm={() => end.mutate(ending)} onClose={() => setEnding(null)} />}

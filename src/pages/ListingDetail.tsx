@@ -3,10 +3,11 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ApiError, api, errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import ClaimOwnershipButton from "../components/ClaimOwnershipButton";
 import { LazyStaticMap } from "../components/MapLazy";
 import { useToast } from "../components/Toast";
 import { Alert, Empty, Field, Lightbox, Modal, Photo, Spinner } from "../components/ui";
-import { AMENITIES, FURNISHING, PROPERTY_TYPES, UNIT_FEATURES, UNIT_TYPES, UTILITIES, formatDate, formatMoney, isReadyToMove, labelOf } from "../lib/format";
+import { AMENITIES, FURNISHING, PROPERTY_TYPES, UNIT_FEATURES, UTILITIES, formatDate, formatMoney, isReadyToMove, labelOf, showsBathrooms, showsBedrooms, unitTypeLabel } from "../lib/format";
 import { usePageTitle } from "../lib/hooks";
 import type { ListingDetail as Detail } from "../lib/types";
 
@@ -91,7 +92,7 @@ export default function ListingDetail() {
         <div className="stack stack--lg" style={{ marginTop: 24 }}>
           <div className="row row--between" style={{ alignItems: "flex-start", gap: 16 }}>
             <div className="stack stack--sm">
-              <span className="eyebrow eyebrow--brass">{labelOf(UNIT_TYPES, unit.unitType)} · {labelOf(PROPERTY_TYPES, property.propertyType)}</span>
+              <span className="eyebrow eyebrow--brass">{unitTypeLabel(unit.unitType, unit.commercialUse)} · {labelOf(PROPERTY_TYPES, property.propertyType)}</span>
               <h1>{property.name}, {unit.unitNumber}</h1>
               <div className="row" style={{ gap: 8 }}>
                 <span>{property.address.street}, {property.address.city}, {property.address.province}</span>
@@ -108,10 +109,10 @@ export default function ListingDetail() {
             <h3>Details</h3>
             <div className="facts-grid">
               <FactRow label="Available">{isReadyToMove(unit.availableFrom) ? "Ready to move" : formatDate(unit.availableFrom)}</FactRow>
-              <FactRow label="Bedrooms">{unit.bedrooms === 0 ? "Studio" : unit.bedrooms}</FactRow>
-              <FactRow label="Bathrooms">{unit.bathrooms}</FactRow>
+              {showsBedrooms(unit.unitType) && <FactRow label="Bedrooms">{unit.bedrooms === 0 ? "Studio" : unit.bedrooms}</FactRow>}
+              {showsBathrooms(unit.unitType) && <FactRow label={unit.unitType === "commercial" ? "Restrooms" : "Bathrooms"}>{unit.bathrooms}</FactRow>}
               <FactRow label="Utilities">{labelOf(UTILITIES, unit.utilities)}</FactRow>
-              <FactRow label="Area">{unit.floorArea} m²</FactRow>
+              <FactRow label={unit.unitType === "bedspace" ? "Space" : "Area"}>{unit.floorArea} m²</FactRow>
               <FactRow label="Furnishing">{labelOf(FURNISHING, unit.furnishing)}</FactRow>
               <FactRow label="Security deposit">{unit.securityDeposit !== null ? formatMoney(unit.securityDeposit, currency) : "Not specified"}</FactRow>
               <FactRow label="Minimum stay">{unit.minLeaseMonths ? `${unit.minLeaseMonths} months` : "Not specified"}</FactRow>
@@ -140,6 +141,8 @@ export default function ListingDetail() {
           <section className="stack">
             <h3>Location and building</h3>
             <div className="facts-grid">
+              {property.kind === "flat" && property.buildingName && <FactRow label="Building">{property.buildingName}</FactRow>}
+              {property.associationDues != null && property.associationDues > 0 && <FactRow label="Association dues">{formatMoney(property.associationDues, currency)} / month</FactRow>}
               {property.yearBuilt && <FactRow label="Built">{property.yearBuilt}</FactRow>}
               {property.totalFloors && <FactRow label="Floors">{property.totalFloors}</FactRow>}
               {property.parkingSlots !== null && <FactRow label="Parking slots">{property.parkingSlots}</FactRow>}
@@ -157,6 +160,9 @@ export default function ListingDetail() {
                 </div>
                 {showMap && <LazyStaticMap location={property.location} />}
               </div>
+            )}
+            {!viewerIsOwner && (
+              <p className="muted small">Is this property yours, or did you buy it? <ClaimOwnershipButton propertyId={property.id} propertyName={property.name} /></p>
             )}
           </section>
         </div>
