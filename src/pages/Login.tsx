@@ -6,6 +6,7 @@ import { AuthShell, PasswordField } from "../components/AuthShell";
 import { Alert, Field } from "../components/ui";
 import { usePageTitle } from "../lib/hooks";
 import { isStaffRole } from "../lib/format";
+import { safeReturnPath } from "../lib/redirect";
 
 export default function Login() {
   usePageTitle("Sign in");
@@ -26,7 +27,7 @@ export default function Login() {
     setBusy(true);
     try {
       const user = await login(email.trim(), password);
-      navigate(from ?? (isStaffRole(user.roles) ? "/admin" : "/"), { replace: true });
+      navigate(safeReturnPath(from, user.roles) ?? (isStaffRole(user.roles) ? "/admin" : "/"), { replace: true });
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {

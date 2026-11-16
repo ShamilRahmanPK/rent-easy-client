@@ -6,6 +6,7 @@ import { AuthShell, PasswordField, StrengthBar } from "../components/AuthShell";
 import { useToast } from "../components/Toast";
 import { Alert, Field } from "../components/ui";
 import { usePageTitle } from "../lib/hooks";
+import { safeReturnPath } from "../lib/redirect";
 
 export default function Register() {
   usePageTitle("Create account");
@@ -38,9 +39,10 @@ export default function Register() {
 
     setBusy(true);
     try {
-      await register({ fullName: form.fullName.trim(), email: form.email.trim(), password: form.password, ...(form.phone.trim() ? { phone: form.phone.trim() } : {}) });
+      const created = await register({ fullName: form.fullName.trim(), email: form.email.trim(), password: form.password, ...(form.phone.trim() ? { phone: form.phone.trim() } : {}) });
       toast.success("Account created. We sent you an email to verify your address.");
-      navigate(from ?? "/", { replace: true });
+      // A new account is a normal user, so it is never sent to a page that only staff can open.
+      navigate(safeReturnPath(from, created.roles) ?? "/", { replace: true });
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {

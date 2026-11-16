@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { Empty, Spinner } from "./ui";
 
@@ -21,7 +21,10 @@ export function RequireAuth({ need }: Props) {
   if (!allowed) {
     return (
       <div className="container page">
-        <Empty title="You do not have access to this page">Ask a super admin if you think this is a mistake.</Empty>
+        <Empty title="This area is for the RentEasy team">
+          <p>Your account does not have access to this page. If you are looking for homes or your own rentals, start from the homepage.</p>
+          <p style={{ marginTop: 14 }}><Link className="btn" to="/">Go to the homepage</Link></p>
+        </Empty>
       </div>
     );
   }
