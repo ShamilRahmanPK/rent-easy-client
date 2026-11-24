@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FURNISHING, formatDate, formatMoney, isReadyToMove, labelOf, unitTypeLabel } from "../lib/format";
 import type { ListingCard as Card } from "../lib/types";
+import { SaveHomeButton } from "./SaveHomeButton";
 
 // One home. The whole card opens the home; the arrows flip through its photos without leaving the page.
 export function ListingCard({ item, currency }: { item: Card; currency: string }) {
@@ -31,6 +32,7 @@ export function ListingCard({ item, currency }: { item: Card; currency: string }
   return (
     <article className="card">
       <div className="card__photo">
+        <SaveHomeButton unitId={item.id} />
         {current?.thumbUrl || current?.url ? <img src={current.thumbUrl ?? current.url ?? ""} alt={`${item.property.name}, unit ${item.unitNumber}`} loading="lazy" /> : <div className="photo-fallback">No photo</div>}
         {photos.length > 1 && (
           <>

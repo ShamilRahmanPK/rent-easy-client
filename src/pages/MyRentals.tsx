@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
+import LeaseButton from "../components/LeaseButton";
+import ReportProblemButton from "../components/ReportProblemButton";
 import { Empty, PageHeader, Spinner, StatusTag } from "../components/ui";
 import { formatDate, formatMoney } from "../lib/format";
 import { useCurrency } from "../lib/currency";
@@ -43,7 +45,7 @@ export default function MyRentals() {
           {mine.length > 0 && (
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>Home</th><th>Started</th><th>Ended</th><th>Status</th></tr></thead>
+                <thead><tr><th>Home</th><th>Started</th><th>Ended</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                   {mine.map((item) => (
                     <tr key={item.id}>
@@ -51,6 +53,12 @@ export default function MyRentals() {
                       <td>{formatDate(item.startDate)}</td>
                       <td>{formatDate(item.endDate)}</td>
                       <td><StatusTag value={item.status} /></td>
+                      <td className="right">
+                        <span className="row" style={{ justifyContent: "flex-end", gap: 12 }}>
+                          <LeaseButton tenancyId={item.id} />
+                          {item.status === "Active" && <ReportProblemButton tenancyId={item.id} label="Report a problem" />}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

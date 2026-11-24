@@ -1,0 +1,31 @@
+/* Lease agreement: a clean "paper" card, a three-step bar and signature blocks. */
+.lease-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.lease-steps__item { border-top: 3px solid var(--line); padding-top: 8px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.lease-steps__item[data-state="done"] { border-color: var(--green); color: var(--ink); }
+.lease-steps__item[data-state="now"] { border-color: var(--brass); color: var(--ink); font-weight: 600; }
+.lease-steps__dot { width: 22px; height: 22px; border-radius: 50%; background: var(--line-soft); display: inline-grid; place-items: center; font-size: 12px; flex: none; }
+.lease-steps__item[data-state="done"] .lease-steps__dot { background: var(--green); color: var(--green-ink); }
+.lease-steps__item[data-state="now"] .lease-steps__dot { background: var(--brass); color: #fff; }
+
+.lease-paper { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(20px, 4vw, 40px); max-width: 780px; }
+.lease-paper h2 { font-size: 26px; margin-bottom: 2px; }
+.lease-paper__eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--brass); font-weight: 600; }
+.lease-clause { padding: 14px 0; border-top: 1px solid var(--line-soft); }
+.lease-clause:first-of-type { border-top: 0; }
+.lease-clause h4 { font-family: var(--font-body); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--green); margin-bottom: 6px; }
+.lease-clause p { margin: 0 0 4px; line-height: 1.55; }
+.lease-clause__row { display: flex; gap: 12px; justify-content: space-between; padding: 3px 0; }
+.lease-clause__row span:first-child { color: var(--muted); }
+.lease-clause__row span:last-child { text-align: right; font-weight: 500; }
+.lease-note { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+.lease-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }
+.lease-sign__block { border-top: 1px solid var(--line); padding-top: 10px; min-height: 84px; }
+.lease-sign__label { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.lease-sign__name { font-family: var(--font-display); font-style: italic; font-size: 22px; margin: 4px 0 2px; }
+.lease-sign__name[data-empty="true"] { color: #b9b4a6; font-size: 17px; }
+.lease-sign__when { font-size: 12px; color: var(--muted); }
+
+.lease-box { background: var(--brass-soft); border-radius: var(--radius); padding: 14px 16px; }
+.lease-box--ok { background: var(--ok-soft); }
+@media (max-width: 640px) { .lease-sign { grid-template-columns: 1fr; } .lease-steps__item { font-size: 12px; } }

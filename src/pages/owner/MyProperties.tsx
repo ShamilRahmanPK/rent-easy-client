@@ -7,7 +7,9 @@ import { AsideBar, AsideCard, AsideLinks, AsideRows, AsideSteps, AsideTodo, With
 import { Alert, Empty, PageHeader, Pagination, Photo, Spinner, StatusTag } from "../../components/ui";
 import { KIND_SHORT, formatDate } from "../../lib/format";
 import { usePageTitle } from "../../lib/hooks";
+import type { OwnerSummary } from "../../lib/savedTypes";
 import type { Page, Property } from "../../lib/types";
+import "../../styles/saved.css";
 
 export function propertyState(property: Pick<Property, "approvalStatus" | "submittedAt" | "listingStatus">): { label: string; kind: string } {
   if (property.listingStatus === "Archived") return { label: "Archived", kind: "Archived" };
@@ -42,6 +44,8 @@ const unitsLabel = (property: Property) => (property.rentMode === "by_room" ? `$
 function PortfolioPanel() {
   const all = useQuery({ queryKey: ["properties", "mine", "all"], queryFn: () => api.get<Page<Property>>("/properties", { page: 1, pageSize: 100 }), staleTime: 20_000 });
   const occupied = useCount("tenancies", "/tenancies", { status: "Active" }) ?? 0;
+  const summary = useQuery({ queryKey: ["owner", "summary"], queryFn: () => api.get<OwnerSummary>("/owner/summary"), staleTime: 20_000 });
+  const waiting = summary.data?.pendingRequests ?? 0;
   const items = (all.data?.items ?? []).filter((item) => item.listingStatus !== "Archived");
   const states = items.map((item) => ({ item, kind: propertyState(item).kind }));
   const count = (kind: string) => states.filter((entry) => entry.kind === kind).length;
@@ -64,6 +68,7 @@ function PortfolioPanel() {
           { label: "Waiting for review", value: count("Pending"), tone: count("Pending") ? "warn" : undefined },
           { label: "Drafts to finish", value: count("Draft"), tone: count("Draft") ? "warn" : undefined },
           { label: "Need changes", value: count("Rejected"), tone: count("Rejected") ? "bad" : undefined },
+          { label: <Link className="link" to="/owner/requests">Requests waiting</Link>, value: waiting, tone: waiting ? "warn" : undefined },
         ]} />
         {units > 0 && (
           <div style={{ marginTop: 12 }}>
@@ -99,6 +104,7 @@ export default function MyProperties() {
   usePageTitle("My properties");
   const [page, setPage] = useState(1);
   const list = useQuery({ queryKey: ["properties", "mine", page], queryFn: () => api.get<Page<Property>>("/properties", { page, pageSize: 10 }), placeholderData: (previous) => previous });
+  const summary = useQuery({ queryKey: ["owner", "summary"], queryFn: () => api.get<OwnerSummary>("/owner/summary"), staleTime: 20_000 });
 
   return (
     <div className="container page">
@@ -120,10 +126,18 @@ export default function MyProperties() {
             <tbody>
               {list.data.items.map((property) => {
                 const state = propertyState(property);
+                const counts = summary.data?.byProperty[property.id];
                 return (
                   <tr key={property.id}>
                     <td><div style={{ width: 80, height: 56, overflow: "hidden" }}><Photo file={property.coverPhoto} alt="" thumb /></div></td>
-                    <td><Link to={`/owner/properties/${property.id}`} className="title" style={{ textDecoration: "none" }}>{property.name}</Link><br /><span className="muted small">{property.code} · {property.address.city}</span><div style={{ marginTop: 4 }}><KindBadge kind={property.kind} rentMode={property.rentMode} buildingName={property.buildingName} /></div></td>
+                    <td><Link to={`/owner/properties/${property.id}`} className="title" style={{ textDecoration: "none" }}>{property.name}</Link><br /><span className="muted small">{property.code} · {property.address.city}</span><div style={{ marginTop: 4 }}><KindBadge kind={property.kind} rentMode={property.rentMode} buildingName={property.buildingName} /></div>
+                      {counts && (counts.pendingRequests > 0 || counts.openMaintenance > 0) && (
+                        <div className="reqpills">
+                          {counts.pendingRequests > 0 && <Link className="reqpill reqpill--hot" to={`/owner/requests?propertyId=${property.id}`}>{counts.pendingRequests} waiting request{counts.pendingRequests === 1 ? "" : "s"}</Link>}
+                          {counts.openMaintenance > 0 && <Link className="reqpill" to="/maintenance">{counts.openMaintenance} open maintenance</Link>}
+                        </div>
+                      )}
+                    </td>
                     <td><StatusTag value={state.kind} label={state.label} /><div className="muted small" style={{ marginTop: 4, maxWidth: 190 }}>{stateHint(property)}</div></td>
                     <td>{unitsLabel(property)}</td>
                     <td>{formatDate(property.createdAt)}</td>

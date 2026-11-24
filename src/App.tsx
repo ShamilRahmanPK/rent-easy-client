@@ -10,6 +10,12 @@ import Home from "./pages/Home";
 import Listings from "./pages/Listings";
 import Login from "./pages/Login";
 import MyRentals from "./pages/MyRentals";
+import Saved from "./pages/Saved";
+import LeasePage from "./pages/leases/LeasePage";
+import MaintenanceDetail from "./pages/maintenance/MaintenanceDetail";
+import MaintenanceList from "./pages/maintenance/MaintenanceList";
+import OwnerRequests from "./pages/owner/OwnerRequests";
+import OwnerTenants from "./pages/owner/OwnerTenants";
 import Notifications from "./pages/Notifications";
 import PropertyManage from "./pages/PropertyManage";
 import TransferDetail from "./pages/TransferDetail";
@@ -56,6 +62,10 @@ export default function App() {
           <Route path="account" element={<Account />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="my-rentals" element={<MyRentals />} />
+          <Route path="saved" element={<Saved />} />
+          <Route path="maintenance" element={<MaintenanceList />} />
+          <Route path="maintenance/:id" element={<MaintenanceDetail />} />
+          <Route path="leases/:id" element={<LeasePage />} />
           <Route path="transfers" element={<Transfers />} />
           <Route path="transfers/:id" element={<TransferDetail />} />
           <Route path="list" element={<ListWizard />} />
@@ -66,6 +76,8 @@ export default function App() {
           <Route path="owner" element={<OwnerLayout />}>
             <Route index element={<Navigate to="properties" replace />} />
             <Route path="properties" element={<MyProperties />} />
+            <Route path="requests" element={<OwnerRequests />} />
+            <Route path="tenants" element={<OwnerTenants />} />
             <Route path="properties/new" element={<Navigate to="/list" replace />} />
             <Route path="properties/:id" element={<PropertyManage />} />
           </Route>

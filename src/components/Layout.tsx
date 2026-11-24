@@ -131,6 +131,8 @@ function AccountMenu({ user }: { user: User }) {
           </div>
           <Link to="/account" className="menu__item" onClick={() => setOpen(false)}>My profile</Link>
           <Link to="/my-rentals" className="menu__item" onClick={() => setOpen(false)}>My rentals</Link>
+          <Link to="/saved" className="menu__item" onClick={() => setOpen(false)}>Saved homes</Link>
+          <Link to="/maintenance" className="menu__item" onClick={() => setOpen(false)}>Maintenance</Link>
           <Link to="/transfers" className="menu__item" onClick={() => setOpen(false)}>Ownership transfers</Link>
           <Link to="/notifications" className="menu__item" onClick={() => setOpen(false)}>Notifications</Link>
           <button
@@ -290,12 +292,13 @@ export function AdminLayout() {
   const queue = useQuery({
     queryKey: ["admin", "counts"],
     queryFn: async () => {
-      const [pending, requests, transfers] = await Promise.all([
+      const [pending, requests, transfers, maintenance] = await Promise.all([
         api.get<Page<unknown>>("/properties", { queue: "pending", pageSize: 1 }),
         api.get<Page<unknown>>("/rent-requests", { status: "Pending", pageSize: 1 }),
         api.get<Page<unknown>>("/transfers", { queue: "review", pageSize: 1 }),
+        api.get<{ toHandle: number }>("/maintenance/summary"),
       ]);
-      return { pending: pending.total, requests: requests.total, transfers: transfers.total };
+      return { pending: pending.total, requests: requests.total, transfers: transfers.total, maintenance: maintenance.toHandle };
     },
     refetchInterval: 60_000,
   });
@@ -309,6 +312,7 @@ export function AdminLayout() {
           { to: "/admin/rent-requests", label: "Rent requests", count: queue.data?.requests },
           { to: "/admin/tenancies", label: "Tenancies" },
           { to: "/admin/transfers", label: "Transfers", count: queue.data?.transfers },
+          { to: "/maintenance", label: "Maintenance", count: queue.data?.maintenance },
           { to: "/admin/people", label: "People" },
           { to: "/admin/announcements", label: "Announcements" },
           { to: "/admin/audit", label: "Audit log" },
@@ -321,11 +325,16 @@ export function AdminLayout() {
 }
 
 export function OwnerLayout() {
+  // Small numbers on the menu: requests waiting and problems reported by tenants.
+  const summary = useQuery({ queryKey: ["owner", "summary"], queryFn: () => api.get<{ pendingRequests: number; openMaintenance: number }>("/owner/summary"), refetchInterval: 60_000 });
   return (
     <>
       <SubNav
         items={[
           { to: "/owner/properties", label: "My properties", end: true },
+          { to: "/owner/requests", label: "Requests", count: summary.data?.pendingRequests },
+          { to: "/owner/tenants", label: "Tenants and leases" },
+          { to: "/maintenance", label: "Maintenance", count: summary.data?.openMaintenance },
           { to: "/list", label: "List a property" },
         ]}
       />

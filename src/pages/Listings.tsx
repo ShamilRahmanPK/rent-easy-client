@@ -4,11 +4,13 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ListingCard } from "../components/ListingCard";
+import { SaveSearchButton } from "../components/SaveSearchButton";
 import { AsideCard, AsideRows, AsideSteps, WithAside } from "../components/SidePanel";
 import { Alert, CheckGroup, Empty, Pagination, Spinner } from "../components/ui";
 import { AMENITIES, FURNISHING, PROPERTY_TYPES, RENTAL_TYPES } from "../lib/format";
 import { FALLBACK_CURRENCY } from "../lib/currency";
 import { useDebounced, usePageTitle } from "../lib/hooks";
+import { searchQueryFrom } from "../lib/savedTypes";
 import type { ListingCard as Card, Page, PublicFilters } from "../lib/types";
 
 type ListingPage = Page<Card> & { currency: string };
@@ -64,6 +66,8 @@ export default function Listings() {
   const extraCount = ["bathrooms", "furnishing", "amenities"].filter((key) => get(key)).length;
   const anyFilter = ["city", "minRent", "maxRent", "bedrooms", "bathrooms", "propertyType", "rentalType", "furnishing", "amenities"].some((key) => get(key));
   const currency = listings.data?.currency ?? FALLBACK_CURRENCY;
+  // Sort and page are not part of a saved search, only the filters.
+  const savedQuery = searchQueryFrom(params);
 
   return (
     <div className="container page">
@@ -152,9 +156,10 @@ export default function Listings() {
         </div>
       )}
       {anyFilter && (
-        <p style={{ marginTop: 8 }}>
+        <div className="row" style={{ marginTop: 8, gap: 16 }}>
           <button type="button" className="link small" onClick={() => { setMinRent(""); setMaxRent(""); setParams({}, { replace: true }); }}>Clear all filters</button>
-        </p>
+          {savedQuery && <SaveSearchButton query={savedQuery} currency={currency} />}
+        </div>
       )}
 
       <div style={{ marginTop: 20 }}>

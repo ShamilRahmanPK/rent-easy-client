@@ -10,6 +10,7 @@ import { useCurrency } from "../../lib/currency";
 import { useDebounced, usePageTitle } from "../../lib/hooks";
 import type { Page, Property, Tenancy, User } from "../../lib/types";
 import AddTenantModal from "./AddTenantModal";
+import LeaseButton from "../../components/LeaseButton";
 
 function LinkTenantModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const toast = useToast();
@@ -157,7 +158,7 @@ export default function Tenancies() {
         {list.data && list.data.items.length > 0 && (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Tenant</th><th>Unit</th><th>Started</th><th>Ended</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Tenant</th><th>Unit</th><th>Started</th><th>Ended</th><th>Status</th><th>Lease</th><th></th></tr></thead>
               <tbody>
                 {list.data.items.map((item) => (
                   <tr key={item.id}>
@@ -166,6 +167,7 @@ export default function Tenancies() {
                     <td className="nowrap">{formatDate(item.startDate)}</td>
                     <td className="nowrap">{formatDate(item.endDate)}</td>
                     <td><StatusTag value={item.status} /></td>
+                    <td className="nowrap"><LeaseButton tenancyId={item.id} compact /></td>
                     <td className="right">{item.status === "Active" && <button type="button" className="link link--danger small" onClick={() => setEnding(item)}>End tenancy</button>}</td>
                   </tr>
                 ))}

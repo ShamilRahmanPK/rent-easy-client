@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ApiError, api, errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import ClaimOwnershipButton from "../components/ClaimOwnershipButton";
+import { SaveHomeButton } from "../components/SaveHomeButton";
 import { LazyStaticMap } from "../components/MapLazy";
 import { useToast } from "../components/Toast";
 import { Alert, Empty, Field, Lightbox, Modal, Photo, Spinner } from "../components/ui";
@@ -93,7 +94,10 @@ export default function ListingDetail() {
           <div className="row row--between" style={{ alignItems: "flex-start", gap: 16 }}>
             <div className="stack stack--sm">
               <span className="eyebrow eyebrow--brass">{unitTypeLabel(unit.unitType, unit.commercialUse)} · {labelOf(PROPERTY_TYPES, property.propertyType)}</span>
-              <h1>{property.name}, {unit.unitNumber}</h1>
+              <div className="titlerow">
+                <h1>{property.name}, {unit.unitNumber}</h1>
+                {!viewerIsOwner && <SaveHomeButton unitId={unit.id} variant="inline" />}
+              </div>
               <div className="row" style={{ gap: 8 }}>
                 <span>{property.address.street}, {property.address.city}, {property.address.province}</span>
                 {landmark && <span className="chip chip--outline">Near {landmark}</span>}

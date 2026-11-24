@@ -1,0 +1,223 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, errorMessage } from "../../api/client";
+import { useToast } from "../../components/Toast";
+import MaintenanceStatusTag from "../../components/MaintenanceStatusTag";
+import { Alert, Empty, Field, FileDrop, Modal, PageHeader, Spinner } from "../../components/ui";
+import { formatDateTime } from "../../lib/format";
+import { usePageTitle } from "../../lib/hooks";
+import {
+  CATEGORY_LABEL, FILE_ACCEPT, MAX_FILE_MB, MAX_FILES, PRIORITY_LABEL, STAGES, STATUS_ACTIONS, nextStep, stageIndex, viewerSide,
+  type MaintenanceComment, type MaintenanceItem, type MaintenanceStatus,
+} from "../../lib/maintenanceTypes";
+import type { FileItem } from "../../lib/types";
+import "../../styles/maintenance.css";
+
+const SYSTEM_TEXT: Record<MaintenanceStatus, string> = {
+  Open: "reopened the request",
+  Acknowledged: "marked it as received",
+  InProgress: "said work has started",
+  Resolved: "marked it as fixed",
+  Closed: "confirmed it is fixed and closed it",
+  Cancelled: "cancelled the request",
+};
+
+function Stepper({ item, reopened }: { item: MaintenanceItem; reopened: boolean }) {
+  if (item.status === "Cancelled") return <div className="mt-cancelled">This request was cancelled{item.closedAt ? ` on ${formatDateTime(item.closedAt)}` : ""}.</div>;
+  const current = stageIndex(item.status);
+  return (
+    <div className="stack stack--sm">
+      <ol className="steps mt-steps" aria-label="Progress" style={{ gridTemplateColumns: "repeat(5, 1fr)" }}>
+        {STAGES.map((label, index) => {
+          const state = index < current ? "done" : index === current ? "current" : "todo";
+          return (
+            <li key={label} className={`steps__item steps__item--${state}`} aria-current={state === "current" ? "step" : undefined}>
+              <button type="button" disabled>
+                <span className="steps__dot">{state === "done" || (index === current && current === 4) ? "✓" : index + 1}</span>
+                <span className="steps__label">{label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {reopened && item.status === "Open" && <span className="muted small">This request was reopened because the problem was not fixed.</span>}
+    </div>
+  );
+}
+
+function Photos({ files }: { files: FileItem[] }) {
+  const [viewing, setViewing] = useState<FileItem | null>(null);
+  return (
+    <>
+      <div className="mt-gallery">
+        {files.map((file) =>
+          file.mimeType.startsWith("image/") && file.downloadUrl ? (
+            <button key={file.id} type="button" aria-label={`Open ${file.originalName}`} onClick={() => setViewing(file)}>
+              <img src={file.downloadUrl} alt={file.originalName} loading="lazy" />
+            </button>
+          ) : (
+            <a key={file.id} href={file.downloadUrl ?? "#"} download>{file.originalName}</a>
+          ),
+        )}
+      </div>
+      {viewing?.downloadUrl && (
+        <div className="mt-viewer" role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={() => setViewing(null)}>
+          <button type="button" className="btn btn--sm" onClick={() => setViewing(null)}>Close</button>
+          <img src={viewing.downloadUrl} alt={viewing.originalName} onClick={(event) => event.stopPropagation()} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Thread({ comments }: { comments: MaintenanceComment[] }) {
+  if (comments.length === 0) return <p className="muted">No messages yet. Use the box below to write to the other side.</p>;
+  return (
+    <div className="mt-thread">
+      {comments.map((comment) =>
+        comment.statusChange ? (
+          <div key={comment.id} className="mt-system">
+            <span><b>{comment.author.fullName}</b> ({comment.author.role}) {SYSTEM_TEXT[comment.statusChange]} · {formatDateTime(comment.createdAt)}</span>
+            {comment.message && <em>“{comment.message}”</em>}
+          </div>
+        ) : (
+          <div key={comment.id} className={`mt-msg${comment.mine ? " mt-msg--mine" : ""}`}>
+            <div className="mt-msg__who"><b>{comment.author.fullName}</b> · {comment.author.role} · {formatDateTime(comment.createdAt)}</div>
+            <p>{comment.message}</p>
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+export default function MaintenanceDetail() {
+  const { id = "" } = useParams();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState("");
+  const [dialog, setDialog] = useState<MaintenanceStatus | null>(null);
+  const [note, setNote] = useState("");
+  const [dialogError, setDialogError] = useState("");
+
+  const query = useQuery({ queryKey: ["maintenance", "detail", id], queryFn: () => api.get<MaintenanceItem>(`/maintenance/${id}`), retry: false });
+  usePageTitle(query.data ? query.data.title : "Maintenance request");
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["maintenance"] });
+
+  const comment = useMutation({
+    mutationFn: () => api.post(`/maintenance/${id}/comments`, { message: message.trim() }),
+    onSuccess: () => { setMessage(""); refresh(); },
+    onError: toast.error,
+  });
+  const change = useMutation({
+    mutationFn: (status: MaintenanceStatus) => api.post(`/maintenance/${id}/status`, { status, ...(note.trim() ? { note: note.trim() } : {}) }),
+    onSuccess: (_data, status) => {
+      toast.success(status === "Closed" ? "Thank you. The request is closed." : "Updated. The other side was told.");
+      setDialog(null); setNote(""); setDialogError(""); refresh();
+    },
+    onError: (error) => setDialogError(errorMessage(error)),
+  });
+  const upload = useMutation({
+    mutationFn: async (files: File[]) => {
+      const body = new FormData();
+      files.forEach((file) => body.append("photos", file));
+      return api.post(`/maintenance/${id}/photos`, body);
+    },
+    onSuccess: () => { toast.success("Photos added."); refresh(); },
+    onError: toast.error,
+  });
+
+  if (query.isLoading) return <Spinner />;
+  if (query.isError || !query.data) return <div className="container page"><Empty title="Request not found"><p>It may have been removed, or it belongs to someone else.</p><p style={{ marginTop: 14 }}><Link className="btn" to="/maintenance">Back to maintenance</Link></p></Empty></div>;
+
+  const item = query.data;
+  const side = viewerSide(item);
+  const can = (action: string) => item.actions.includes(action);
+  const statusButtons = item.actions.filter((action) => action.startsWith("status:")).map((action) => action.slice(7) as MaintenanceStatus);
+  const reopened = (item.comments ?? []).some((entry) => entry.statusChange === "Open");
+  const config = dialog ? STATUS_ACTIONS[dialog] : null;
+  const files = item.files ?? [];
+
+  return (
+    <div className="container page">
+      <p className="small" style={{ marginBottom: 12 }}><Link className="link" to="/maintenance">← Maintenance</Link></p>
+      <PageHeader
+        eyebrow={`${item.property.name} · Unit ${item.unit.unitNumber} · ${CATEGORY_LABEL[item.category]}`}
+        title={item.title}
+        subtitle={`Reported by ${item.reportedBy.fullName} on ${formatDateTime(item.createdAt)}`}
+        actions={<>{item.priority === "urgent" && <span className="tag tag--urgent">{PRIORITY_LABEL.urgent}</span>}{item.priority === "low" && <span className="tag">Low priority</span>}<MaintenanceStatusTag status={item.status} /></>}
+      />
+      <div className="stack">
+        <Stepper item={item} reopened={reopened} />
+        <div className={`mt-next${item.priority === "urgent" && item.status !== "Closed" && item.status !== "Cancelled" ? " mt-next--urgent" : ""}`}>{nextStep(item, side)}</div>
+
+        {statusButtons.length > 0 && (
+          <div className="mt-actions">
+            {statusButtons.map((status) => {
+              const action = STATUS_ACTIONS[status];
+              return action ? <button key={status} type="button" className={`btn${action.danger ? " btn--danger" : action.primary ? "" : " btn--ghost"}`} onClick={() => { setNote(""); setDialogError(""); setDialog(status); }}>{action.label}</button> : null;
+            })}
+          </div>
+        )}
+
+        <div className="mt-layout">
+          <div className="stack">
+            <section className="stack stack--sm">
+              <h3>What was reported</h3>
+              <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.description}</p>
+              {files.length > 0 && <Photos files={files} />}
+              {can("upload") && files.length < MAX_FILES && (
+                <FileDrop accept={FILE_ACCEPT} multiple busy={upload.isPending} label={`Add photos (JPG, PNG or PDF, up to ${MAX_FILE_MB} MB each). ${files.length} of ${MAX_FILES} added.`} onFiles={(picked) => upload.mutate(picked.slice(0, MAX_FILES - files.length))} />
+              )}
+            </section>
+            <section className="stack stack--sm">
+              <h3>Messages</h3>
+              <Thread comments={item.comments ?? []} />
+              {can("comment") ? (
+                <form className="stack stack--sm" onSubmit={(event) => { event.preventDefault(); if (message.trim()) comment.mutate(); }}>
+                  <Field label="Write a message">
+                    {(fieldId) => <textarea id={fieldId} className="textarea" maxLength={2000} placeholder="Ask a question or give an update" value={message} onChange={(event) => setMessage(event.target.value)} />}
+                  </Field>
+                  <div className="row row--end"><button type="submit" className="btn" disabled={comment.isPending || !message.trim()}>{comment.isPending ? "Sending…" : "Send message"}</button></div>
+                </form>
+              ) : (
+                <p className="muted small">This request is finished, so messages are closed.</p>
+              )}
+            </section>
+          </div>
+          <aside className="mt-aside">
+            <div className="panel stack stack--sm">
+              <h4>Details</h4>
+              <dl className="dl">
+                <dt>Home</dt><dd>{item.property.name}, unit {item.unit.unitNumber}</dd>
+                <dt>Kind of problem</dt><dd>{CATEGORY_LABEL[item.category]}</dd>
+                <dt>Priority</dt><dd>{PRIORITY_LABEL[item.priority]}</dd>
+                <dt>Reported</dt><dd>{formatDateTime(item.createdAt)}</dd>
+                {item.resolvedAt && <><dt>Marked fixed</dt><dd>{formatDateTime(item.resolvedAt)}</dd></>}
+                {item.closedAt && <><dt>Closed</dt><dd>{formatDateTime(item.closedAt)}</dd></>}
+              </dl>
+            </div>
+            <div className="panel stack stack--sm">
+              <h4>How this works</h4>
+              <p className="muted small">The tenant reports a problem. The owner and the RentEasy team are told. They confirm they received it, arrange the repair and mark it as fixed. The tenant confirms, and the request closes. If nobody replies for 7 days after it is marked as fixed, it closes by itself.</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      {dialog && config && (
+        <Modal title={config.title} onClose={() => setDialog(null)}>
+          <form className="stack" onSubmit={(event) => { event.preventDefault(); if (config.noteRequired && note.trim().length === 0) return setDialogError("Please say what is still wrong."); setDialogError(""); change.mutate(dialog); }}>
+            {dialogError && <Alert>{dialogError}</Alert>}
+            <Field label={config.noteLabel}>{(fieldId) => <textarea id={fieldId} className="textarea" maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />}</Field>
+            <div className="row row--end">
+              <button type="button" className="btn btn--ghost" onClick={() => setDialog(null)}>Back</button>
+              <button type="submit" className={`btn${config.danger ? " btn--danger" : ""}`} disabled={change.isPending}>{change.isPending ? "Working…" : config.label}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}
