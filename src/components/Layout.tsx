@@ -294,11 +294,11 @@ export function AdminLayout() {
     queryFn: async () => {
       const [pending, requests, transfers, maintenance] = await Promise.all([
         api.get<Page<unknown>>("/properties", { queue: "pending", pageSize: 1 }),
-        api.get<Page<unknown>>("/rent-requests", { status: "Pending", pageSize: 1 }),
+        api.get<{ waitingOnTeam: number }>("/cases/summary"),
         api.get<Page<unknown>>("/transfers", { queue: "review", pageSize: 1 }),
         api.get<{ toHandle: number }>("/maintenance/summary"),
       ]);
-      return { pending: pending.total, requests: requests.total, transfers: transfers.total, maintenance: maintenance.toHandle };
+      return { pending: pending.total, requests: requests.waitingOnTeam, transfers: transfers.total, maintenance: maintenance.toHandle };
     },
     refetchInterval: 60_000,
   });
@@ -309,14 +309,14 @@ export function AdminLayout() {
         items={[
           { to: "/admin", label: "Review desk", end: true, count: queue.data?.pending },
           { to: "/admin/properties", label: "Properties" },
-          { to: "/admin/rent-requests", label: "Rent requests", count: queue.data?.requests },
+          { to: "/admin/cases", label: "Cases", count: queue.data?.requests },
           { to: "/admin/tenancies", label: "Tenancies" },
           { to: "/admin/transfers", label: "Transfers", count: queue.data?.transfers },
           { to: "/maintenance", label: "Maintenance", count: queue.data?.maintenance },
           { to: "/admin/people", label: "People" },
           { to: "/admin/announcements", label: "Announcements" },
           { to: "/admin/audit", label: "Audit log" },
-          ...(isSuperAdmin ? [{ to: "/admin/settings", label: "Settings" }] : []),
+          ...(isSuperAdmin ? [{ to: "/admin/earnings", label: "Earnings" }, { to: "/admin/settings", label: "Settings" }] : []),
         ]}
       />
       <Outlet />
@@ -332,7 +332,7 @@ export function OwnerLayout() {
       <SubNav
         items={[
           { to: "/owner/properties", label: "My properties", end: true },
-          { to: "/owner/requests", label: "Requests", count: summary.data?.pendingRequests },
+          { to: "/owner/requests", label: "Offers", count: summary.data?.pendingRequests },
           { to: "/owner/tenants", label: "Tenants and leases" },
           { to: "/maintenance", label: "Maintenance", count: summary.data?.openMaintenance },
           { to: "/list", label: "List a property" },

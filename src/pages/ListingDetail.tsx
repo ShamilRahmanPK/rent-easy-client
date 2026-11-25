@@ -1,13 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { ApiError, api, errorMessage } from "../api/client";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import ClaimOwnershipButton from "../components/ClaimOwnershipButton";
 import { SaveHomeButton } from "../components/SaveHomeButton";
 import { LazyStaticMap } from "../components/MapLazy";
-import { useToast } from "../components/Toast";
-import { Alert, Empty, Field, Lightbox, Modal, Photo, Spinner } from "../components/ui";
+import RequestCaseModal from "../components/RequestCaseModal";
+import { Empty, Lightbox, Photo, Spinner } from "../components/ui";
 import { AMENITIES, FURNISHING, PROPERTY_TYPES, UNIT_FEATURES, UTILITIES, formatDate, formatMoney, isReadyToMove, labelOf, showsBathrooms, showsBedrooms, unitTypeLabel } from "../lib/format";
 import { usePageTitle } from "../lib/hooks";
 import type { ListingDetail as Detail } from "../lib/types";
@@ -26,25 +26,12 @@ export default function ListingDetail() {
   const { unitId = "" } = useParams();
   const { user } = useAuth();
   const location = useLocation();
-  const toast = useToast();
   const [viewer, setViewer] = useState<number | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
-  const [message, setMessage] = useState("");
-  const [problem, setProblem] = useState<{ text: string; needsProfile: boolean } | null>(null);
 
   const query = useQuery({ queryKey: ["public", "listing", unitId], queryFn: () => api.get<Detail>(`/public/listings/${unitId}`), retry: false });
   usePageTitle(query.data ? `${query.data.property.name}, ${query.data.unit.unitNumber}` : "Home");
-
-  const send = useMutation({
-    mutationFn: () => api.post(`/units/${unitId}/rent-requests`, message.trim() ? { message: message.trim() } : {}),
-    onSuccess: () => {
-      setRequestOpen(false);
-      setMessage("");
-      toast.success("Request sent. We will be in touch once it is reviewed.");
-    },
-    onError: (error) => setProblem({ text: errorMessage(error), needsProfile: error instanceof ApiError && error.status === 422 }),
-  });
 
   if (query.isLoading) return <Spinner />;
   if (query.isError || !query.data) {
@@ -62,15 +49,7 @@ export default function ListingDetail() {
   const shown = gallery.slice(0, 5);
   const features = [...unit.features.map((value) => labelOf(UNIT_FEATURES, value)), ...property.amenities.map((value) => labelOf(AMENITIES, value))];
   const landmark = property.address.landmark?.replace(/^near\s+/i, "");
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setProblem(null);
-    send.mutate();
-  };
-  const openRequest = () => {
-    setProblem(null);
-    setRequestOpen(true);
-  };
+  const openRequest = () => setRequestOpen(true);
 
   return (
     <>
@@ -176,7 +155,7 @@ export default function ListingDetail() {
         <div className="container row row--between">
           <div>
             <b className="actionbar__price">{formatMoney(unit.monthlyRent, currency)}</b> <span className="muted">/ month</span>
-            <div className="muted small hide-sm">An admin reviews every request and keeps you updated.</div>
+            <div className="muted small hide-sm">RentEasy handles your request and keeps you updated.</div>
           </div>
           {user && viewerIsOwner ? (
             <Link className="btn btn--lg btn--ghost" to={`/owner/properties/${property.id}`}>This is your listing. Manage it</Link>
@@ -188,26 +167,7 @@ export default function ListingDetail() {
         </div>
       </div>
 
-      {requestOpen && (
-        <Modal title="Request to rent" onClose={() => setRequestOpen(false)}>
-          <form className="stack" onSubmit={submit}>
-            <p className="muted">{property.name}, {unit.unitNumber} · {formatMoney(unit.monthlyRent, currency)} per month</p>
-            {problem && (
-              <Alert>
-                {problem.text}
-                {problem.needsProfile && <> <Link className="link" to="/account?tab=identity">Complete your profile</Link></>}
-              </Alert>
-            )}
-            <Field label="Message (optional)" hint="Tell us when you would like to move in, or ask a question.">
-              {(id) => <textarea id={id} className="textarea" maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} />}
-            </Field>
-            <div className="row row--end">
-              <button type="button" className="btn btn--ghost" onClick={() => setRequestOpen(false)}>Cancel</button>
-              <button type="submit" className="btn" disabled={send.isPending}>{send.isPending ? "Sending…" : "Send request"}</button>
-            </div>
-          </form>
-        </Modal>
-      )}
+      {requestOpen && <RequestCaseModal unitId={unit.id} homeName={`${property.name}, ${unit.unitNumber}`} monthlyRent={unit.monthlyRent} currency={currency} onClose={() => setRequestOpen(false)} />}
     </>
   );
 }

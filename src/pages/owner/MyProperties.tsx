@@ -56,8 +56,8 @@ function PortfolioPanel() {
   for (const { item, kind } of states) {
     if (kind === "Rejected") todo.push({ text: <><Link className="link" to={`/list/${item.id}?step=3`}>{item.name}</Link> needs changes</>, hint: item.rejectionReason ?? "Read the admin's note and resubmit" });
     else if (kind === "Draft") todo.push({ text: <>Finish <Link className="link" to={`/list/${item.id}?step=${item.photos.length < 3 ? 2 : 3}`}>{item.name}</Link></>, hint: item.photos.length < 3 ? "Add at least 3 photos" : "Add your ID and ownership papers, then submit" });
-    else if (kind !== "Pending" && item.photos.length < 3) todo.push({ text: <>Add photos to <Link className="link" to={`/owner/properties/${item.id}`}>{item.name}</Link></>, hint: "Homes with photos get more requests" });
-    else if (kind === "Listed" && item.totalUnits === 0) todo.push({ text: <>Add a home to <Link className="link" to={`/owner/properties/${item.id}`}>{item.name}</Link></>, hint: "Renters can only request a listed home" });
+    else if (kind !== "Pending" && item.photos.length < 3) todo.push({ text: <>Add photos to <Link className="link" to={`/owner/properties/${item.id}`}>{item.name}</Link></>, hint: "Homes with photos get more offers" });
+    else if (kind === "Listed" && item.totalUnits === 0) todo.push({ text: <>Add a home to <Link className="link" to={`/owner/properties/${item.id}`}>{item.name}</Link></>, hint: "Renters can only ask for a listed home" });
   }
 
   return (
@@ -68,7 +68,7 @@ function PortfolioPanel() {
           { label: "Waiting for review", value: count("Pending"), tone: count("Pending") ? "warn" : undefined },
           { label: "Drafts to finish", value: count("Draft"), tone: count("Draft") ? "warn" : undefined },
           { label: "Need changes", value: count("Rejected"), tone: count("Rejected") ? "bad" : undefined },
-          { label: <Link className="link" to="/owner/requests">Requests waiting</Link>, value: waiting, tone: waiting ? "warn" : undefined },
+          { label: <Link className="link" to="/owner/requests">Offers waiting</Link>, value: waiting, tone: waiting ? "warn" : undefined },
         ]} />
         {units > 0 && (
           <div style={{ marginTop: 12 }}>
@@ -93,7 +93,7 @@ function PortfolioPanel() {
         <AsideSteps steps={[
           { title: "Add the details", text: "Pin the location, add photos, your ID and the ownership papers." },
           { title: "We review it", text: "An admin checks every property, usually within a day or two." },
-          { title: "Renters find you", text: "Once approved it is listed, and requests reach our team first." },
+          { title: "Renters find you", text: "Once approved it is listed. RentEasy talks to renters first and brings you offers." },
         ]} />
       </AsideCard>
     </>
@@ -133,7 +133,7 @@ export default function MyProperties() {
                     <td><Link to={`/owner/properties/${property.id}`} className="title" style={{ textDecoration: "none" }}>{property.name}</Link><br /><span className="muted small">{property.code} · {property.address.city}</span><div style={{ marginTop: 4 }}><KindBadge kind={property.kind} rentMode={property.rentMode} buildingName={property.buildingName} /></div>
                       {counts && (counts.pendingRequests > 0 || counts.openMaintenance > 0) && (
                         <div className="reqpills">
-                          {counts.pendingRequests > 0 && <Link className="reqpill reqpill--hot" to={`/owner/requests?propertyId=${property.id}`}>{counts.pendingRequests} waiting request{counts.pendingRequests === 1 ? "" : "s"}</Link>}
+                          {counts.pendingRequests > 0 && <Link className="reqpill reqpill--hot" to={`/owner/requests?propertyId=${property.id}`}>{counts.pendingRequests} offer{counts.pendingRequests === 1 ? "" : "s"} waiting</Link>}
                           {counts.openMaintenance > 0 && <Link className="reqpill" to="/maintenance">{counts.openMaintenance} open maintenance</Link>}
                         </div>
                       )}

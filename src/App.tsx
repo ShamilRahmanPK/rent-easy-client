@@ -10,6 +10,7 @@ import Home from "./pages/Home";
 import Listings from "./pages/Listings";
 import Login from "./pages/Login";
 import MyRentals from "./pages/MyRentals";
+import CaseDetail from "./pages/cases/CaseDetail";
 import Saved from "./pages/Saved";
 import LeasePage from "./pages/leases/LeasePage";
 import MaintenanceDetail from "./pages/maintenance/MaintenanceDetail";
@@ -23,6 +24,8 @@ import Transfers from "./pages/Transfers";
 import Register from "./pages/Register";
 import ResetPassword from "./pages/ResetPassword";
 import VerifyEmail from "./pages/VerifyEmail";
+import AdminCases from "./pages/admin/Cases";
+import AdminEarnings from "./pages/admin/Earnings";
 import AdminProperties from "./pages/admin/AdminProperties";
 import AdminTransfers from "./pages/admin/AdminTransfers";
 import Announcements from "./pages/admin/Announcements";
@@ -63,6 +66,7 @@ export default function App() {
           <Route path="notifications" element={<Notifications />} />
           <Route path="my-rentals" element={<MyRentals />} />
           <Route path="saved" element={<Saved />} />
+          <Route path="cases/:id" element={<CaseDetail />} />
           <Route path="maintenance" element={<MaintenanceList />} />
           <Route path="maintenance/:id" element={<MaintenanceDetail />} />
           <Route path="leases/:id" element={<LeasePage />} />
@@ -88,6 +92,7 @@ export default function App() {
             <Route index element={<ReviewDesk />} />
             <Route path="properties" element={<AdminProperties />} />
             <Route path="properties/:id" element={<PropertyManage admin />} />
+            <Route path="cases" element={<AdminCases />} />
             <Route path="rent-requests" element={<RentRequests />} />
             <Route path="tenancies" element={<Tenancies />} />
             <Route path="transfers" element={<AdminTransfers />} />
@@ -96,6 +101,7 @@ export default function App() {
             <Route path="announcements" element={<Announcements />} />
             <Route path="audit" element={<AuditLog />} />
             <Route element={<RequireAuth need="super" />}>
+              <Route path="earnings" element={<AdminEarnings />} />
               <Route path="settings" element={<Settings />} />
             </Route>
           </Route>

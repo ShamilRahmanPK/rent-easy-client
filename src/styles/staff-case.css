@@ -1,0 +1,33 @@
+/* The team's view of one rental case, and the cases list. */
+.scase { display: grid; gap: 18px; }
+.scase__next { display: flex; gap: 16px; justify-content: space-between; align-items: center; flex-wrap: wrap; background: var(--brass-soft); border-left: 4px solid var(--brass); border-radius: 8px; padding: 14px 18px; }
+.scase__next p { margin: 2px 0 0; max-width: 62ch; }
+.scase__eyebrow { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--brass); font-weight: 700; }
+.scase__grid { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1000px) { .scase__grid { grid-template-columns: 1fr; } }
+.scase__row { display: flex; justify-content: space-between; gap: 14px; font-size: 14px; }
+.scase__row span { color: var(--muted); }
+.scase__row b { font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.scase__rule { border: 0; border-top: 1px solid var(--line-soft); margin: 8px 0; width: 100%; }
+.scase__quote { margin: 4px 0 0; padding: 8px 12px; background: var(--bg); border-left: 3px solid var(--line); border-radius: 4px; font-size: 13.5px; white-space: pre-wrap; }
+.scase__buttons { margin-top: 6px; gap: 8px; }
+.scase__list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.scase__ledger { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.scase__ledger li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+.scase__neg { color: var(--danger); }
+.scase__chat { position: sticky; top: 84px; }
+@media (max-width: 1000px) { .scase__chat { position: static; } }
+.scase__private { background: var(--warn-soft); border-radius: 6px; padding: 8px 12px; font-size: 13px; margin: 0; }
+
+.caselist__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.caselist__chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 13px; font-size: 13px; cursor: pointer; }
+.caselist__chip[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.caselist__chip small { margin-left: 6px; opacity: .75; }
+.caselist__late { color: var(--danger); font-size: 12px; font-weight: 600; margin-left: 6px; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.numbers__card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.numbers__card b { display: block; font-family: var(--font-display); font-size: 28px; font-weight: 500; line-height: 1.1; }
+.numbers__card span { color: var(--muted); font-size: 12.5px; }
+.earnbar { display: grid; grid-template-columns: 90px minmax(0, 1fr) 110px; gap: 12px; align-items: center; font-size: 14px; padding: 6px 0; }
+.earnbar__track { height: 10px; background: var(--line-soft); border-radius: 6px; overflow: hidden; }
+.earnbar__fill { display: block; height: 100%; background: var(--green); border-radius: 6px; }

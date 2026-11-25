@@ -1,0 +1,27 @@
+/* Renter's side of a rental case: the status line, the advance card and the request list. */
+.rcase { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 980px) { .rcase { grid-template-columns: 1fr; } }
+.rcase__status { border-left: 3px solid var(--brass); background: var(--brass-soft); padding: 14px 18px; border-radius: 4px; display: grid; gap: 4px; }
+.rcase__status--ok { border-left-color: var(--ok); background: var(--ok-soft); }
+.rcase__status--closed { border-left-color: var(--line); background: var(--bg); }
+.rcase__status b { font-family: var(--font-display); font-size: 18px; font-weight: 500; }
+.rcase__status span { color: var(--ink); }
+.rcase__card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; display: grid; gap: 10px; }
+.rcase__card h3 { font-size: 17px; }
+.rcase__rows { display: grid; gap: 0; }
+.rcase__rows div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+.rcase__rows div:first-child { border-top: 0; }
+.rcase__rows span { color: var(--muted); }
+.rcase__done { background: var(--green); color: var(--green-ink); border-radius: 8px; padding: 20px 22px; display: grid; gap: 10px; }
+.rcase__done h3 { color: var(--green-ink); }
+.rcase__done .btn { background: var(--green-ink); color: var(--green); justify-self: start; }
+.reqlist__row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 18px; border-top: 1px solid var(--line-soft); text-decoration: none; color: inherit; }
+.reqlist__row:first-child { border-top: 0; }
+.reqlist__row:hover { background: var(--bg); }
+.reqlist__row--you { background: var(--brass-soft); }
+.reqlist__title { font-family: var(--font-display); font-size: 17px; }
+.reqlist__meta { color: var(--muted); font-size: 13px; }
+@media (max-width: 700px) { .reqlist__row { grid-template-columns: 1fr; gap: 6px; } }
+.reqform__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+@media (max-width: 560px) { .reqform__grid { grid-template-columns: 1fr; } }
+.reqform__explain { background: var(--bg); border: 1px solid var(--line-soft); border-radius: 6px; padding: 12px 14px; font-size: 13.5px; display: grid; gap: 6px; }

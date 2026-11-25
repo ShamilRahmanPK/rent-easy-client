@@ -1,0 +1,23 @@
+/* Rental cases: the conversation box, messages and the progress bar. */
+.casethread { display: grid; gap: 14px; }
+.casethread__list { display: grid; gap: 10px; max-height: 520px; overflow-y: auto; padding: 4px 2px; }
+.casethread__empty { text-align: center; padding: 18px 0; }
+.casethread__form { display: grid; gap: 10px; border-top: 1px solid var(--line-soft); padding-top: 14px; }
+.casemsg { max-width: 86%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 13px; justify-self: start; }
+.casemsg--mine { justify-self: end; background: var(--green-soft); border-color: transparent; }
+.casemsg--team { border-color: var(--brass-soft); background: #fbf8ef; }
+.casemsg__head { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 12.5px; }
+.casemsg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.casemsg time, .casemsg--system time { color: var(--muted); font-size: 11.5px; }
+.casemsg__note { color: var(--muted); font-size: 12px; margin-top: 6px !important; }
+.casemsg__files { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.casemsg--system { justify-self: center; max-width: 92%; text-align: center; background: var(--bg); border: 1px dashed var(--line); color: var(--ink); font-size: 13px; display: grid; gap: 2px; }
+.casesteps { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 18px 0 22px; padding: 0; }
+.casestep { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding-top: 10px; border-top: 3px solid var(--line); }
+.casestep__dot { width: 22px; height: 22px; border-radius: 50%; background: var(--line-soft); display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 600; flex: none; }
+.casestep.is-done { border-top-color: var(--green); color: var(--ink); }
+.casestep.is-done .casestep__dot { background: var(--green); color: #fff; }
+.casestep.is-current { border-top-color: var(--brass); color: var(--ink); font-weight: 600; }
+.casestep.is-current .casestep__dot { background: var(--brass); color: #fff; }
+.casestep.is-closed { opacity: .55; }
+@media (max-width: 760px) { .casesteps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

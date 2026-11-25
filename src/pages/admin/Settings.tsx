@@ -6,6 +6,7 @@ import { useToast } from "../../components/Toast";
 import { Alert, Empty, Field, Modal, PageHeader, Pagination, Spinner, StatusTag, Tabs } from "../../components/ui";
 import { formatDateTime } from "../../lib/format";
 import { usePageTitle } from "../../lib/hooks";
+import type { DealSettings } from "../../lib/caseTypes";
 import type { EmailSettings, EmailTemplate, MailLogEntry, Page } from "../../lib/types";
 
 function EmailTab() {
@@ -243,18 +244,76 @@ function GeneralTab() {
   );
 }
 
+function DealsTab() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const settings = useQuery({ queryKey: ["settings", "deals"], queryFn: () => api.get<DealSettings>("/settings/deals") });
+  const [form, setForm] = useState({ serviceFeeMode: "fixed", serviceFeeValue: "3000", advanceMonths: "1", holdDays: "3", ownerAnswerDays: "2" });
+
+  useEffect(() => {
+    if (!settings.data) return;
+    const data = settings.data;
+    setForm({ serviceFeeMode: data.serviceFeeMode, serviceFeeValue: String(data.serviceFeeValue), advanceMonths: String(data.advanceMonths), holdDays: String(data.holdDays), ownerAnswerDays: String(data.ownerAnswerDays) });
+  }, [settings.data]);
+
+  const save = useMutation({
+    mutationFn: () => api.put("/settings/deals", { serviceFeeMode: form.serviceFeeMode, serviceFeeValue: Number(form.serviceFeeValue), advanceMonths: Number(form.advanceMonths), holdDays: Number(form.holdDays), ownerAnswerDays: Number(form.ownerAnswerDays) }),
+    onSuccess: () => {
+      toast.success("Deal settings saved");
+      queryClient.invalidateQueries({ queryKey: ["settings", "deals"] });
+    },
+    onError: toast.error,
+  });
+
+  if (settings.isLoading) return <Spinner />;
+  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  const exampleRent = 20000;
+  const advance = exampleRent * (Number(form.advanceMonths) || 0);
+  const fee = form.serviceFeeMode === "percent" ? (exampleRent * (Number(form.serviceFeeValue) || 0)) / 100 : Number(form.serviceFeeValue) || 0;
+  const peso = (value: number) => `PHP ${value.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
+
+  return (
+    <div className="stack stack--lg" style={{ maxWidth: 820 }}>
+      <form className="panel stack" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+        <h3>How deals work</h3>
+        <p className="muted">RentEasy runs every rent request. The renter pays an advance to hold the home, and the service fee is kept from that advance when the deal is completed. The team records the money by hand.</p>
+        <div className="grid-2">
+          <Field label="Service fee" hint="What RentEasy earns on each completed deal.">
+            {(id) => <select id={id} className="select" value={form.serviceFeeMode} onChange={set("serviceFeeMode")}><option value="fixed">A fixed amount (PHP)</option><option value="percent">A percentage of the first month’s rent</option></select>}
+          </Field>
+          <Field label={form.serviceFeeMode === "percent" ? "Percentage (%)" : "Amount (PHP)"}>
+            {(id) => <input id={id} className="input" type="number" min="0" step="0.01" required value={form.serviceFeeValue} onChange={set("serviceFeeValue")} />}
+          </Field>
+          <Field label="Advance (months of rent)" hint="The amount the team suggests when recording an advance. 0 means no suggestion.">
+            {(id) => <input id={id} className="input" type="number" min="0" max="6" step="0.5" required value={form.advanceMonths} onChange={set("advanceMonths")} />}
+          </Field>
+          <Field label="How long a home is held after an advance (days)" hint="After this, the home is free for others again unless the owner agreed.">
+            {(id) => <input id={id} className="input" type="number" min="1" max="14" required value={form.holdDays} onChange={set("holdDays")} />}
+          </Field>
+          <Field label="Remind owners after (days)" hint="If an owner has not answered an offer by then, they and the team are reminded.">
+            {(id) => <input id={id} className="input" type="number" min="1" max="14" required value={form.ownerAnswerDays} onChange={set("ownerAnswerDays")} />}
+          </Field>
+        </div>
+        <Alert kind="ok">For a {peso(exampleRent)} home: advance {peso(advance)}, held for {form.holdDays || 0} days, and a service fee of {peso(fee)} kept from the advance. The rest is passed on as the first month’s payment.</Alert>
+        <div><button type="submit" className="btn" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save deal settings"}</button></div>
+      </form>
+    </div>
+  );
+}
+
 export default function Settings() {
   usePageTitle("Settings");
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "email";
   return (
     <div className="container page">
-      <PageHeader eyebrow="Super admin" title="Settings" subtitle="Email, wording, delivery and currency." />
+      <PageHeader eyebrow="Super admin" title="Settings" subtitle="Email, wording, delivery, currency and how deals work." />
       <div className="stack stack--lg">
-        <Tabs tabs={[{ id: "email", label: "Email server" }, { id: "wording", label: "Email wording" }, { id: "log", label: "Mail log" }, { id: "general", label: "General" }]} value={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} />
+        <Tabs tabs={[{ id: "email", label: "Email server" }, { id: "wording", label: "Email wording" }, { id: "log", label: "Mail log" }, { id: "deals", label: "Deals" }, { id: "general", label: "General" }]} value={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} />
         {tab === "email" && <EmailTab />}
         {tab === "wording" && <WordingTab />}
         {tab === "log" && <MailLogTab />}
+        {tab === "deals" && <DealsTab />}
         {tab === "general" && <GeneralTab />}
       </div>
     </div>
