@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { KindBadge } from "../../components/KindPicker";
+import { NumberCards, NumberTrio, STATS_DAYS, useOwnerStats } from "../../components/ListingNumbers";
 import { AsideBar, AsideCard, AsideLinks, AsideRows, AsideSteps, AsideTodo, WithAside, useCount } from "../../components/SidePanel";
 import { Alert, Empty, PageHeader, Pagination, Photo, Spinner, StatusTag } from "../../components/ui";
 import { KIND_SHORT, formatDate } from "../../lib/format";
@@ -46,6 +47,7 @@ function PortfolioPanel() {
   const occupied = useCount("tenancies", "/tenancies", { status: "Active" }) ?? 0;
   const summary = useQuery({ queryKey: ["owner", "summary"], queryFn: () => api.get<OwnerSummary>("/owner/summary"), staleTime: 20_000 });
   const waiting = summary.data?.pendingRequests ?? 0;
+  const stats = useOwnerStats();
   const items = (all.data?.items ?? []).filter((item) => item.listingStatus !== "Archived");
   const states = items.map((item) => ({ item, kind: propertyState(item).kind }));
   const count = (kind: string) => states.filter((entry) => entry.kind === kind).length;
@@ -77,6 +79,10 @@ function PortfolioPanel() {
         )}
       </AsideCard>
 
+      <AsideCard eyebrow="How people find your homes" title="Last 30 days">
+        <NumberCards counts={stats.data?.total.recent} days={STATS_DAYS} />
+      </AsideCard>
+
       <AsideCard title="Next steps">
         {todo.length > 0 ? <AsideTodo items={todo.slice(0, 4)} /> : <p className="aside__ok">{items.length === 0 ? "List your first property to get started." : "Everything is up to date."}</p>}
       </AsideCard>
@@ -105,6 +111,7 @@ export default function MyProperties() {
   const [page, setPage] = useState(1);
   const list = useQuery({ queryKey: ["properties", "mine", page], queryFn: () => api.get<Page<Property>>("/properties", { page, pageSize: 10 }), placeholderData: (previous) => previous });
   const summary = useQuery({ queryKey: ["owner", "summary"], queryFn: () => api.get<OwnerSummary>("/owner/summary"), staleTime: 20_000 });
+  const stats = useOwnerStats();
 
   return (
     <div className="container page">
@@ -131,6 +138,7 @@ export default function MyProperties() {
                   <tr key={property.id}>
                     <td><div style={{ width: 80, height: 56, overflow: "hidden" }}><Photo file={property.coverPhoto} alt="" thumb /></div></td>
                     <td><Link to={`/owner/properties/${property.id}`} className="title" style={{ textDecoration: "none" }}>{property.name}</Link><br /><span className="muted small">{property.code} · {property.address.city}</span><div style={{ marginTop: 4 }}><KindBadge kind={property.kind} rentMode={property.rentMode} buildingName={property.buildingName} /></div>
+                      {property.totalUnits > 0 && stats.data && <div style={{ marginTop: 6 }}><NumberTrio counts={stats.data.byProperty[property.id]?.recent} label="30 days" /></div>}
                       {counts && (counts.pendingRequests > 0 || counts.openMaintenance > 0) && (
                         <div className="reqpills">
                           {counts.pendingRequests > 0 && <Link className="reqpill reqpill--hot" to={`/owner/requests?propertyId=${property.id}`}>{counts.pendingRequests} offer{counts.pendingRequests === 1 ? "" : "s"} waiting</Link>}

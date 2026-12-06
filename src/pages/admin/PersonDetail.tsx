@@ -55,11 +55,11 @@ export default function PersonDetail() {
   if (query.isError || !person) return <div className="container page"><Empty title="Person not found" /></div>;
 
   const isSelf = me?.id === person.id;
-  const targetIsStaff = person.roles.includes("admin") || person.roles.includes("super_admin");
+  const targetIsStaff = person.roles.includes("admin") || person.roles.includes("accountant") || person.roles.includes("super_admin");
   // The server enforces these rules too. The screen only hides what would be refused.
   const mayManage = !isSelf && (isSuperAdmin || !targetIsStaff);
   // Owner and tenant follow from what a person owns and rents, so only the staff roles can be set, and only by a super admin.
-  const manageable: Role[] = isSuperAdmin ? ["admin", "super_admin"] : [];
+  const manageable: Role[] = isSuperAdmin ? ["admin", "accountant", "super_admin"] : [];
 
   return (
     <div className="container page">

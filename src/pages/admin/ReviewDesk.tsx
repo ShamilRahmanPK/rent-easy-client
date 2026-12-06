@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
+import { Inbox, type Task } from "../../components/Inbox";
 import { Empty, PageHeader, Spinner } from "../../components/ui";
 import { formatDate, timeAgo } from "../../lib/format";
 import { usePageTitle } from "../../lib/hooks";
-import type { AuditEntry, Page, Property, RentRequest, Tenancy, User } from "../../lib/types";
+import type { AuditEntry, Page, Property } from "../../lib/types";
 import type { Transfer } from "../../lib/transferTypes";
 
 const ACTION_TEXT: Record<string, string> = {
@@ -55,26 +56,31 @@ const ACTION_TEXT: Record<string, string> = {
 const describe = (action: string) => ACTION_TEXT[action] ?? action.replace(/[._]/g, " ");
 
 export default function ReviewDesk() {
-  usePageTitle("Review desk");
+  usePageTitle("Today");
 
   const pending = useQuery({ queryKey: ["admin", "queue"], queryFn: () => api.get<Page<Property>>("/properties", { queue: "pending", pageSize: 8 }) });
-  const requests = useQuery({ queryKey: ["admin", "requests"], queryFn: () => api.get<Page<RentRequest>>("/rent-requests", { status: "Pending", pageSize: 1 }) });
   const transfers = useQuery({ queryKey: ["admin", "transfers"], queryFn: () => api.get<Page<Transfer>>("/transfers", { queue: "review", pageSize: 1 }) });
-  const tenancies = useQuery({ queryKey: ["admin", "tenancies"], queryFn: () => api.get<Page<Tenancy>>("/tenancies", { status: "Active", pageSize: 1 }) });
-  const people = useQuery({ queryKey: ["admin", "people"], queryFn: () => api.get<Page<User>>("/users", { pageSize: 1 }) });
+  const cases = useQuery({ queryKey: ["cases", "summary"], queryFn: () => api.get<{ waitingOnTeam: number }>("/cases/summary"), refetchInterval: 60_000 });
+  const moving = useQuery({ queryKey: ["admin", "moving"], queryFn: () => api.get<{ leaving: number; toSettle: number; renewals: number }>("/tenancies/summary"), refetchInterval: 60_000 });
+  const maintenance = useQuery({ queryKey: ["admin", "maintenance"], queryFn: () => api.get<{ toHandle: number }>("/maintenance/summary") });
   const activity = useQuery({ queryKey: ["admin", "activity"], queryFn: () => api.get<Page<AuditEntry>>("/audit-logs", { pageSize: 8 }) });
 
   return (
     <div className="container page">
-      <PageHeader eyebrow="Admin" title="Review desk" subtitle="Properties submitted by owners, oldest first." />
+      <PageHeader eyebrow="Admin" title="Today" subtitle="What needs the team right now." />
       <div className="stack stack--lg">
-        <div className="stats">
-          <div className="stat"><b>{pending.data?.total ?? "-"}</b><span>Waiting for review</span></div>
-          <div className="stat"><b>{requests.data?.total ?? "-"}</b><span>Rent requests</span></div>
-          <div className="stat"><b>{transfers.data?.total ?? "-"}</b><span>Ownership transfers to review</span></div>
-          <div className="stat"><b>{tenancies.data?.total ?? "-"}</b><span>Active tenancies</span></div>
-          <div className="stat"><b>{people.data?.total ?? "-"}</b><span>People</span></div>
-        </div>
+        <section className="stack">
+          <h2 style={{ fontSize: 24 }}>Needs you</h2>
+          <Inbox calm="All clear. Nothing is waiting for the team." tasks={[
+            { to: "/admin/cases", count: cases.data?.waitingOnTeam ?? 0, hot: true, title: "Rent requests waiting on the team", hint: "Check the renter, reserve the home, or collect the advance.", action: "Open" },
+            { to: "/admin/properties?queue=pending", count: pending.data?.total ?? 0, title: "Properties waiting for review", hint: "Owners submitted these. Oldest first.", action: "Review" },
+            { to: "/admin/transfers", count: transfers.data?.total ?? 0, title: "Ownership transfers to check", hint: "A property is changing hands.", action: "Check" },
+            { to: "/admin/tenancies", count: moving.data?.toSettle ?? 0, hot: true, title: "Deposits to settle after a move-out", hint: "The tenant has left. List anything kept, so the deposit can go back.", action: "Settle" },
+            { to: "/admin/tenancies", count: moving.data?.leaving ?? 0, title: "Tenants moving out soon", hint: "Check the home on the day, then end the tenancy.", action: "Look" },
+            { to: "/admin/tenancies", count: moving.data?.renewals ?? 0, title: "Tenants who want to stay", hint: "Confirm the renewal and the new end date.", action: "Renew" },
+            { to: "/maintenance", count: maintenance.data?.toHandle ?? 0, title: "Repairs to handle", hint: "Problems reported by tenants.", action: "Look" },
+          ] satisfies Task[]} />
+        </section>
 
         <div className="two-col">
           <section className="stack">

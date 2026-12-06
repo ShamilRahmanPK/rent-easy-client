@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../api/client";
+import { api, errorMessage } from "../../api/client";
 import { useToast } from "../../components/Toast";
 import { AsideCard, AsideLinks, AsideRows, AsideTodo, WithAside, useCount } from "../../components/SidePanel";
 import { ConfirmModal, Empty, Field, Modal, PageHeader, Pagination, Spinner, StatusTag, Tabs } from "../../components/ui";
@@ -9,6 +9,7 @@ import { formatDate, formatMoney } from "../../lib/format";
 import { useCurrency } from "../../lib/currency";
 import { useDebounced, usePageTitle } from "../../lib/hooks";
 import type { Page, Property, Tenancy, User } from "../../lib/types";
+import { peso, type DepositReturn } from "../../lib/financeTypes";
 import AddTenantModal from "./AddTenantModal";
 import LeaseButton from "../../components/LeaseButton";
 
@@ -89,6 +90,69 @@ function LinkTenantModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   );
 }
 
+// Renewing: a new end date, or none.
+function RenewModal({ tenancy, onClose, onDone }: { tenancy: Tenancy; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const [openEnded, setOpenEnded] = useState(false);
+  const [endDate, setEndDate] = useState("");
+  const save = useMutation({
+    mutationFn: () => api.post(`/tenancies/${tenancy.id}/extend`, { endDate: openEnded ? null : endDate }),
+    onSuccess: () => { toast.success("Renewed. The tenant and the owner were told."); onDone(); },
+    onError: toast.error,
+  });
+  return (
+    <Modal title="Renew the stay" onClose={onClose}>
+      <form className="stack" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+        <p className="muted">{tenancy.tenant?.fullName} stays at unit {tenancy.unit.unitNumber}. Any notice or renewal request is cleared, and the lease end date follows.</p>
+        <label className="check"><input type="checkbox" checked={openEnded} onChange={(event) => setOpenEnded(event.target.checked)} /> No end date (month to month)</label>
+        {!openEnded && <Field label="Stays until">{(id) => <input id={id} className="input" type="date" required min={new Date().toISOString().slice(0, 10)} value={endDate} onChange={(event) => setEndDate(event.target.value)} />}</Field>}
+        <div className="row row--end"><button type="button" className="btn btn--ghost" onClick={onClose}>Cancel</button><button className="btn" disabled={save.isPending}>Renew</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+// After move-out: what is kept from the deposit, and what goes back.
+function SettleModal({ tenancy, onClose, onDone }: { tenancy: Tenancy; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const held = useQuery({ queryKey: ["tenancy", "deposit", tenancy.id], queryFn: () => api.get<{ held: number }>(`/tenancies/${tenancy.id}/deposit`) });
+  const [rows, setRows] = useState<{ label: string; amount: string }[]>(tenancy.depositReturn?.items.map((item) => ({ label: item.label, amount: String(item.amount) })) ?? []);
+  const [note, setNote] = useState(tenancy.depositReturn?.note ?? "");
+  const [error, setError] = useState("");
+  const kept = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+  const total = held.data?.held ?? 0;
+  const save = useMutation({
+    mutationFn: () => api.post(`/tenancies/${tenancy.id}/deposit-return`, { items: rows.filter((row) => row.label.trim() || row.amount).map((row) => ({ label: row.label.trim(), amount: Number(row.amount) })), note: note.trim() || undefined }),
+    onSuccess: () => { toast.success("Settled. The tenant and the accountant were told."); onDone(); },
+    onError: (caught) => setError(errorMessage(caught)),
+  });
+  return (
+    <Modal title="Settle the deposit" onClose={onClose}>
+      <form className="stack" onSubmit={(event) => { event.preventDefault(); setError(""); save.mutate(); }}>
+        {held.isLoading ? <Spinner /> : total <= 0 ? <p className="muted">No deposit was paid and matched for this tenancy, so there is nothing to return.</p> : (
+          <>
+            <p>RentEasy holds <b>{peso(total)}</b>. Add anything that is kept (damage, unpaid bills). The rest goes back to {tenancy.tenant?.fullName} within 14 days of moving out.</p>
+            {error && <p className="field__error">{error}</p>}
+            {rows.map((row, index) => (
+              <div key={index} className="grid-2" style={{ gridTemplateColumns: "1fr 140px auto", alignItems: "end" }}>
+                <Field label={index === 0 ? "Kept for" : ""}>{(id) => <input id={id} className="input" maxLength={160} placeholder="Broken mirror" value={row.label} onChange={(event) => setRows(rows.map((item, i) => (i === index ? { ...item, label: event.target.value } : item)))} />}</Field>
+                <Field label={index === 0 ? "Amount (PHP)" : ""}>{(id) => <input id={id} className="input" type="number" min={1} step="0.01" value={row.amount} onChange={(event) => setRows(rows.map((item, i) => (i === index ? { ...item, amount: event.target.value } : item)))} />}</Field>
+                <button type="button" className="link link--danger small" onClick={() => setRows(rows.filter((_, i) => i !== index))}>Remove</button>
+              </div>
+            ))}
+            <div><button type="button" className="link small" onClick={() => setRows([...rows, { label: "", amount: "" }])}>+ Add a deduction</button></div>
+            <Field label="Note for the tenant (optional)">{(id) => <input id={id} className="input" maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />}</Field>
+            <p className="panel" style={{ padding: 12 }}>Held {peso(total)} · kept {peso(kept)} · <b>returned {peso(Math.max(0, total - kept))}</b></p>
+          </>
+        )}
+        <div className="row row--end"><button type="button" className="btn btn--ghost" onClick={onClose}>Cancel</button><button className="btn" disabled={save.isPending || total <= 0 || kept > total}>{tenancy.depositReturn ? "Save the changes" : "Settle the deposit"}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+const depositTag = (item: DepositReturn) => (item.status === "Paid" ? { label: "Deposit returned", tone: "tag--ok" } : item.overdue ? { label: "Deposit overdue", tone: "tag--bad" } : { label: "Deposit to be paid", tone: "tag--pending" });
+
 export default function Tenancies() {
   usePageTitle("Tenancies");
   const toast = useToast();
@@ -98,6 +162,8 @@ export default function Tenancies() {
   const [linking, setLinking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [ending, setEnding] = useState<Tenancy | null>(null);
+  const [renewing, setRenewing] = useState<Tenancy | null>(null);
+  const [settling, setSettling] = useState<Tenancy | null>(null);
 
   const list = useQuery({
     queryKey: ["tenancies", "admin", status, page],
@@ -110,7 +176,7 @@ export default function Tenancies() {
     queryClient.invalidateQueries({ queryKey: ["property"] });
   };
   const end = useMutation({
-    mutationFn: (tenancy: Tenancy) => api.post(`/tenancies/${tenancy.id}/end`, {}),
+    mutationFn: (tenancy: Tenancy) => api.post(`/tenancies/${tenancy.id}/end`, tenancy.noticeGivenAt && tenancy.endDate ? { endDate: tenancy.endDate } : {}),
     onSuccess: () => {
       toast.success("Tenancy ended. The unit is vacant again.");
       setEnding(null);
@@ -140,7 +206,7 @@ export default function Tenancies() {
           { text: "The start date matches the signed lease" },
           { text: "The tenant has an ID on file", hint: "It is needed before they can be linked to a home." },
           { text: "Ending a tenancy frees the home", hint: "It becomes vacant and visible to renters again. This cannot be undone." },
-          { text: "Deposits are settled outside RentEasy", hint: "The platform does not hold money." },
+          { text: "Settle the deposit after the tenant moves out", hint: "List what is kept and why. The rest goes back within 14 days, sent by the accountant." },
         ]} />
         <AsideLinks links={[{ to: "/admin/rent-requests", label: "Rent requests" }, { to: "/admin/people", label: "People" }, { to: "/admin/audit", label: "Audit log" }]} />
       </AsideCard>
@@ -166,9 +232,17 @@ export default function Tenancies() {
                     <td>{item.property.name}<br /><span className="muted small">Unit {item.unit.unitNumber} · {item.unit.code}</span></td>
                     <td className="nowrap">{formatDate(item.startDate)}</td>
                     <td className="nowrap">{formatDate(item.endDate)}</td>
-                    <td><StatusTag value={item.status} /></td>
+                    <td>
+                      <StatusTag value={item.status} />
+                      {item.status === "Active" && item.noticeGivenAt && <div><span className="tag tag--pending">Leaving {formatDate(item.endDate)}</span></div>}
+                      {item.status === "Active" && item.renewalAskedAt && <div><span className="tag tag--brand">Wants to stay</span></div>}
+                      {item.depositReturn && <div><span className={`tag ${depositTag(item.depositReturn).tone}`}>{depositTag(item.depositReturn).label}</span></div>}
+                    </td>
                     <td className="nowrap"><LeaseButton tenancyId={item.id} compact /></td>
-                    <td className="right">{item.status === "Active" && <button type="button" className="link link--danger small" onClick={() => setEnding(item)}>End tenancy</button>}</td>
+                    <td className="right">
+                      {item.status === "Active" && <span className="row" style={{ gap: 12, justifyContent: "flex-end" }}><button type="button" className="link small" onClick={() => setRenewing(item)}>Renew</button><button type="button" className="link link--danger small" onClick={() => setEnding(item)}>End tenancy</button></span>}
+                      {item.status === "Ended" && item.depositReturn?.status !== "Paid" && <button type="button" className="link small" onClick={() => setSettling(item)}>{item.depositReturn ? "Change the deposit" : "Settle the deposit"}</button>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -180,7 +254,9 @@ export default function Tenancies() {
       </WithAside>
       {adding && <AddTenantModal onClose={() => setAdding(false)} />}
       {linking && <LinkTenantModal onClose={() => setLinking(false)} onDone={() => { setLinking(false); refresh(); }} />}
-      {ending && <ConfirmModal title="End this tenancy?" danger confirmLabel="End tenancy" busy={end.isPending} message={<p>{ending.tenant?.fullName} will no longer be the tenant of unit {ending.unit.unitNumber}. The unit becomes vacant and the tenant role is removed if it is their only tenancy.</p>} onConfirm={() => end.mutate(ending)} onClose={() => setEnding(null)} />}
+      {renewing && <RenewModal tenancy={renewing} onClose={() => setRenewing(null)} onDone={() => { setRenewing(null); refresh(); }} />}
+      {settling && <SettleModal tenancy={settling} onClose={() => setSettling(null)} onDone={() => { setSettling(null); refresh(); }} />}
+      {ending && <ConfirmModal title="End this tenancy?" danger confirmLabel="End tenancy" busy={end.isPending} message={<p>{ending.tenant?.fullName} will no longer be the tenant of unit {ending.unit.unitNumber}{ending.noticeGivenAt ? `, from their move-out date of ${formatDate(ending.endDate)}` : ""}. The unit becomes vacant and the tenant role is removed if it is their only tenancy.</p>} onConfirm={() => end.mutate(ending)} onClose={() => setEnding(null)} />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useToast } from "../../components/Toast";
 import MaintenanceStatusTag from "../../components/MaintenanceStatusTag";
 import { Alert, Empty, Field, FileDrop, Modal, PageHeader, Spinner } from "../../components/ui";
 import { formatDateTime } from "../../lib/format";
+import { peso } from "../../lib/financeTypes";
 import { usePageTitle } from "../../lib/hooks";
 import {
   CATEGORY_LABEL, FILE_ACCEPT, MAX_FILE_MB, MAX_FILES, PRIORITY_LABEL, STAGES, STATUS_ACTIONS, nextStep, stageIndex, viewerSide,
@@ -92,6 +93,83 @@ function Thread({ comments }: { comments: MaintenanceComment[] }) {
   );
 }
 
+type RepairDialog = null | "estimate" | "cost" | "agree" | "decline";
+
+const APPROVAL_TEXT: Record<string, string> = { NotAsked: "Not priced yet", NotNeeded: "Going ahead", Asked: "Waiting for the owner", Approved: "The owner agreed", Declined: "The owner declined" };
+
+// Price the job, record what it cost, or answer the owner's question. RentEasy stays in the middle of all three.
+function RepairDialogs({ item, dialog, onClose, done }: { item: MaintenanceItem; dialog: RepairDialog; onClose: () => void; done: () => void }) {
+  const toast = useToast();
+  const [amount, setAmount] = useState(String(dialog === "cost" ? item.repair.estimate ?? "" : item.repair.estimate ?? ""));
+  const [vendor, setVendor] = useState(item.repair.vendor ?? "");
+  const [payer, setPayer] = useState<"owner" | "tenant">(item.repair.payer ?? "owner");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const send = useMutation({
+    mutationFn: () => {
+      if (dialog === "estimate") return api.post(`/maintenance/${item.id}/estimate`, { amount: Number(amount), vendor: vendor.trim() || undefined, payer });
+      if (dialog === "cost") return api.post(`/maintenance/${item.id}/cost`, { amount: Number(amount), payer, note: note.trim() || undefined, vendor: vendor.trim() || undefined });
+      return api.post(`/maintenance/${item.id}/decision`, { decision: dialog === "agree" ? "approve" : "decline", note: note.trim() || undefined });
+    },
+    onSuccess: () => { toast.success(dialog === "estimate" ? "Saved. The owner was told or asked." : dialog === "cost" ? "The cost was recorded." : "Thank you. RentEasy was told."); done(); onClose(); },
+    onError: (caught) => setError(errorMessage(caught)),
+  });
+  if (!dialog) return null;
+  const title = dialog === "estimate" ? "Price the job" : dialog === "cost" ? "Record what it cost" : dialog === "agree" ? "Agree to this repair" : "Do not agree";
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form className="stack" onSubmit={(event) => { event.preventDefault(); setError(""); send.mutate(); }}>
+        {error && <Alert>{error}</Alert>}
+        {dialog === "agree" && <p>RentEasy will arrange this repair for about <b>{peso(item.repair.estimate ?? 0)}</b>. The real cost comes off your next payout and is listed on your statement.</p>}
+        {dialog === "decline" && <p>RentEasy will not go ahead at this price. Tell us why, so we can find another way.</p>}
+        {(dialog === "estimate" || dialog === "cost") && (
+          <>
+            <p className="muted">{dialog === "estimate" ? "Up to the limit in Finance settings the repair goes ahead on its own. Above it, the owner is asked first." : "What RentEasy paid for the work. The owner’s share comes off their next payout. Tenant damage is billed to the tenant."}</p>
+            <div className="grid-2">
+              <Field label={dialog === "estimate" ? "Price (PHP)" : "What it cost (PHP)"}>{(id) => <input id={id} className="input" type="number" min={1} step="0.01" required autoFocus value={amount} onChange={(event) => setAmount(event.target.value)} />}</Field>
+              <Field label="Who does the work" hint="Only the team sees this.">{(id) => <input id={id} className="input" maxLength={120} value={vendor} onChange={(event) => setVendor(event.target.value)} />}</Field>
+            </div>
+            <Field label="Who pays">{(id) => <select id={id} className="select" value={payer} onChange={(event) => setPayer(event.target.value as "owner" | "tenant")}><option value="owner">The owner (normal wear and tear)</option><option value="tenant">The tenant (they damaged it)</option></select>}</Field>
+          </>
+        )}
+        {(dialog === "cost" && payer === "tenant") && <Field label="What did the tenant damage?" hint="The tenant sees this on their bill.">{(id) => <input id={id} className="input" required maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />}</Field>}
+        {(dialog === "agree" || dialog === "decline") && <Field label={dialog === "agree" ? "A note for RentEasy (optional)" : "Why not?"}>{(id) => <textarea id={id} className="textarea" maxLength={300} required={dialog === "decline"} value={note} onChange={(event) => setNote(event.target.value)} />}</Field>}
+        <div className="row row--end"><button type="button" className="btn btn--ghost" onClick={onClose}>Back</button><button className="btn" disabled={send.isPending}>{send.isPending ? "Saving…" : title}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function RepairPanel({ item, open }: { item: MaintenanceItem; open: (dialog: RepairDialog) => void }) {
+  const side = viewerSide(item);
+  const r = item.repair;
+  const can = (action: string) => item.actions.includes(action);
+  const hasMoney = r.estimate !== null || r.cost !== null;
+  if (!hasMoney && !can("estimate")) return null;
+  return (
+    <section className="panel stack stack--sm">
+      <h3>The repair and its cost</h3>
+      {r.approval && r.approval !== "NotAsked" && <p><span className={`tag ${r.approval === "Declined" ? "tag--bad" : r.approval === "Asked" ? "tag--pending" : "tag--ok"}`}>{APPROVAL_TEXT[r.approval]}</span></p>}
+      <dl className="dl">
+        {r.estimate !== null && <><dt>Price</dt><dd>{peso(r.estimate)}</dd></>}
+        {r.vendor && <><dt>Who does the work</dt><dd>{r.vendor}</dd></>}
+        {r.cost !== null && <><dt>What it cost</dt><dd>{peso(r.cost)}</dd></>}
+        {r.payer && r.cost !== null && <><dt>Paid by</dt><dd>{r.payer === "owner" ? "The owner, taken off their payout" : "The tenant, billed for damage"}</dd></>}
+        {r.costNote && <><dt>Note</dt><dd>{r.costNote}</dd></>}
+        {r.approvalNote && <><dt>Owner’s note</dt><dd>{r.approvalNote}</dd></>}
+      </dl>
+      {side === "tenant" && r.billId && <Link className="link small" to={`/my-bills/${r.billId}`}>See the bill for this repair</Link>}
+      {can("decide") && <div className="row" style={{ gap: 8 }}><button type="button" className="btn" onClick={() => open("agree")}>Agree to {peso(r.estimate ?? 0)}</button><button type="button" className="btn btn--ghost" onClick={() => open("decline")}>I do not agree</button></div>}
+      {side === "team" && (
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          {can("estimate") && r.cost === null && <button type="button" className="btn btn--ghost" onClick={() => open("estimate")}>{r.estimate === null ? "Price the job" : "Change the price"}</button>}
+          {can("cost") && r.cost === null && <button type="button" className="btn btn--ghost" onClick={() => open("cost")}>Record what it cost</button>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function MaintenanceDetail() {
   const { id = "" } = useParams();
   const toast = useToast();
@@ -100,6 +178,7 @@ export default function MaintenanceDetail() {
   const [dialog, setDialog] = useState<MaintenanceStatus | null>(null);
   const [note, setNote] = useState("");
   const [dialogError, setDialogError] = useState("");
+  const [repairDialog, setRepairDialog] = useState<RepairDialog>(null);
 
   const query = useQuery({ queryKey: ["maintenance", "detail", id], queryFn: () => api.get<MaintenanceItem>(`/maintenance/${id}`), retry: false });
   usePageTitle(query.data ? query.data.title : "Maintenance request");
@@ -171,6 +250,7 @@ export default function MaintenanceDetail() {
                 <FileDrop accept={FILE_ACCEPT} multiple busy={upload.isPending} label={`Add photos (JPG, PNG or PDF, up to ${MAX_FILE_MB} MB each). ${files.length} of ${MAX_FILES} added.`} onFiles={(picked) => upload.mutate(picked.slice(0, MAX_FILES - files.length))} />
               )}
             </section>
+            <RepairPanel item={item} open={setRepairDialog} />
             <section className="stack stack--sm">
               <h3>Messages</h3>
               <Thread comments={item.comments ?? []} />
@@ -200,12 +280,13 @@ export default function MaintenanceDetail() {
             </div>
             <div className="panel stack stack--sm">
               <h4>How this works</h4>
-              <p className="muted small">The tenant reports a problem. The owner and the RentEasy team are told. They confirm they received it, arrange the repair and mark it as fixed. The tenant confirms, and the request closes. If nobody replies for 7 days after it is marked as fixed, it closes by itself.</p>
+              <p className="muted small">The tenant reports a problem. RentEasy arranges the repair, so the tenant and the owner never have to chase each other. Small jobs go ahead on their own. If the price is high, the owner is asked first. The tenant confirms it is fixed, and the request closes. If nobody replies for 7 days after it is marked as fixed, it closes by itself.</p>
             </div>
           </aside>
         </div>
       </div>
 
+      <RepairDialogs key={repairDialog ?? "none"} item={item} dialog={repairDialog} onClose={() => setRepairDialog(null)} done={refresh} />
       {dialog && config && (
         <Modal title={config.title} onClose={() => setDialog(null)}>
           <form className="stack" onSubmit={(event) => { event.preventDefault(); if (config.noteRequired && note.trim().length === 0) return setDialogError("Please say what is still wrong."); setDialogError(""); change.mutate(dialog); }}>

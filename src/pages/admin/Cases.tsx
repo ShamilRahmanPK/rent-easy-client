@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
+import { useAuth } from "../../auth/AuthContext";
 import { AsideCard, AsideSteps, WithAside } from "../../components/SidePanel";
 import { Empty, PageHeader, Pagination, Spinner, StatusTag } from "../../components/ui";
 import { STAGE_LABEL, WAITING_LABEL, type CaseItem } from "../../lib/caseTypes";
@@ -27,7 +28,9 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export default function Cases() {
   usePageTitle("Rental cases");
-  const [filter, setFilter] = useState<Filter>("needs");
+  // The accountant sees every case for its money, but does not run the deals, so the admin filters are left out.
+  const { isStaff } = useAuth();
+  const [filter, setFilter] = useState<Filter>(isStaff ? "needs" : "all");
   const [search, setSearch] = useState("");
   const q = useDebounced(search);
   const [page, setPage] = useState(1);
@@ -44,7 +47,15 @@ export default function Cases() {
   const list = useQuery({ queryKey: ["cases", "list", params], queryFn: () => api.get<Page<CaseItem>>("/cases", params), placeholderData: (previous) => previous });
   const pick = (id: Filter) => { setFilter(id); setPage(1); };
 
-  const aside = (
+  const aside = !isStaff ? (
+    <AsideCard eyebrow="Helper" title="Money in a case">
+      <AsideSteps steps={[
+        { title: "Advance", text: "The renter pays an advance to hold the home. An admin records it, and you match it to the statement." },
+        { title: "Service fee", text: "When the deal is complete the fee is kept from the advance, and the rest pays the first month’s rent bill." },
+        { title: "Refund", text: "If the deal falls through an admin asks for a refund. You approve it in Approvals once you have paid." },
+      ]} />
+    </AsideCard>
+  ) : (
     <>
       <AsideCard eyebrow="Helper" title="How a case moves">
         <AsideSteps
@@ -62,18 +73,18 @@ export default function Cases() {
 
   return (
     <div className="container page">
-      <PageHeader eyebrow="Admin" title="Rental cases" subtitle="Every rent request, from the first message to the signed lease." />
-      <div className="numbers" style={{ marginBottom: 20 }}>
+      <PageHeader eyebrow={isStaff ? "Admin" : "Accountant"} title={isStaff ? "Rental cases" : "Deal money"} subtitle={isStaff ? "Every rent request, from the first message to the signed lease." : "Every rent request with the advance held and any refund. Open one to see its payments."} />
+      {isStaff && <div className="numbers" style={{ marginBottom: 20 }}>
         <div className="numbers__card"><b>{summary.data?.open ?? "-"}</b><span>Open cases</span></div>
         <div className="numbers__card"><b>{summary.data?.waitingOnTeam ?? "-"}</b><span>Need the team</span></div>
         <div className="numbers__card"><b>{summary.data?.unassigned ?? "-"}</b><span>Not taken yet</span></div>
         <div className="numbers__card"><b>{summary.data?.mine ?? "-"}</b><span>Waiting on me</span></div>
         <div className="numbers__card"><b>{summary.data?.reserved ?? "-"}</b><span>Homes held</span></div>
-      </div>
+      </div>}
       <WithAside aside={aside}>
         <div className="stack">
           <div className="caselist__chips">
-            {CHIPS.map((chip) => <button key={chip.id} type="button" className="caselist__chip" aria-pressed={filter === chip.id} onClick={() => pick(chip.id)}>{chip.label}</button>)}
+            {CHIPS.filter((chip) => isStaff || chip.id === "all" || chip.id === "finished").map((chip) => <button key={chip.id} type="button" className="caselist__chip" aria-pressed={filter === chip.id} onClick={() => pick(chip.id)}>{chip.label}</button>)}
           </div>
           <div className="field grow">
             <label htmlFor="case-search" className="sr-only">Search</label>

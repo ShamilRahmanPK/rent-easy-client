@@ -1,7 +1,7 @@
 // A rent request is handled by RentEasy as a "case". These types match what /api/cases returns.
 export type CaseStage = "Submitted" | "InReview" | "RenterConfirmed" | "OfferedToOwner" | "OwnerAccepted" | "OwnerDeclined" | "Completed" | "Closed";
 export type CaseStatus = "Pending" | "Approved" | "Rejected" | "Cancelled";
-export type CaseView = "renter" | "owner" | "staff";
+export type CaseView = "renter" | "owner" | "staff" | "finance";
 export type WaitingOn = "team" | "renter" | "owner" | null;
 export type Thread = "renter" | "owner" | "internal";
 export type PaymentMethod = "gcash" | "maya" | "bank" | "cash" | "other";
@@ -60,6 +60,14 @@ export interface CasePayment {
   note: string | null;
   receivedAt: string;
   recordedBy: string;
+  // A refund an admin asked for waits for the accountant to approve it. "check" says whether it was matched to the statement.
+  approval: "Pending" | "Approved" | "Rejected";
+  approvedBy: string | null;
+  approvalNote: string | null;
+  check: "Unchecked" | "Confirmed" | "Disputed";
+  checkedBy: string | null;
+  checkedAt: string | null;
+  statementRef: string | null;
   files: CaseFile[];
 }
 
@@ -135,7 +143,8 @@ export interface OwnerCase extends CaseBase {
 }
 
 export interface StaffCase extends CaseBase {
-  view: "staff";
+  // "finance" is the accountant: the same page, with the deal itself left to the admins.
+  view: "staff" | "finance";
   request: CaseRequestInfo;
   renter: { id: string; userId: string; name: string; email: string; phone: string | null; verified: boolean; memberSince: string };
   owner: { id: string; name: string };
@@ -146,7 +155,7 @@ export interface StaffCase extends CaseBase {
   renterConfirmedAt: string | null;
   messages: CaseMessage[];
   payments: CasePayment[];
-  money: { advanceReceived: number; refunded: number; serviceFeeKept: number; appliedToRent: number; held: number };
+  money: { advanceReceived: number; refunded: number; refundPending: number; serviceFeeKept: number; appliedToRent: number; held: number };
   serviceFee: { amount: number; mode: "fixed" | "percent"; value: number };
   // Present only right after "finalize".
   tenancyId?: string;

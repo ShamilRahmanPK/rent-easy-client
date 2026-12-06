@@ -164,10 +164,13 @@ export const ROLE_LABEL: Record<Role, string> = {
   tenant: "Tenant",
   owner: "Owner",
   admin: "Admin",
+  accountant: "Accountant",
   super_admin: "Super admin",
 };
 
 export const isStaffRole = (roles: Role[] | undefined) => !!roles?.some((role) => role === "admin" || role === "super_admin");
+// The accountant keeps the books. A super admin can do the same.
+export const isFinanceRole = (roles: Role[] | undefined) => !!roles?.some((role) => role === "accountant" || role === "super_admin");
 export const hasRole = (roles: Role[] | undefined, role: Role) => !!roles?.includes(role);
 
 export const UTILITIES: Option[] = [

@@ -8,6 +8,8 @@ interface AuthState {
   loading: boolean;
   isStaff: boolean;
   isSuperAdmin: boolean;
+  // The accountant, or a super admin: the people who may open the books.
+  isFinance: boolean;
   has: (role: Role) => boolean;
   login: (email: string, password: string) => Promise<User>;
   register: (input: { email: string; password: string; fullName: string; phone?: string }) => Promise<User>;
@@ -84,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: query.isLoading,
       isStaff: roles.includes("admin") || roles.includes("super_admin"),
       isSuperAdmin: roles.includes("super_admin"),
+      isFinance: roles.includes("accountant") || roles.includes("super_admin"),
       has: (role) => roles.includes(role),
       login,
       register,

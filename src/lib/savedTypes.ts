@@ -73,3 +73,13 @@ export function suggestSearchName(query: string, currency = "PHP"): string {
   if (params.get("bedrooms")) parts.push(`${params.get("bedrooms")}+ bedrooms`);
   return parts.join(" ").slice(0, 120);
 }
+
+// How often a home is seen. Only counts: shown in a list, opened, and asked about.
+export interface Counts { impressions: number; views: number; enquiries: number }
+export interface CountPair { recent: Counts; allTime: Counts }
+export interface OwnerStats {
+  days: number;
+  total: CountPair;
+  byProperty: Record<string, CountPair>;
+  byUnit: Record<string, CountPair>;
+}

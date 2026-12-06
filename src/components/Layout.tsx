@@ -172,8 +172,26 @@ function VerifyBanner({ user }: { user: User }) {
   );
 }
 
+// Gives every table cell its column name, so the phone layout (CSS) can show "Due · 1 Dec" instead of a bare value.
+function useResponsiveTables() {
+  useEffect(() => {
+    const label = () => {
+      document.querySelectorAll<HTMLTableElement>("table.table").forEach((table) => {
+        const heads = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
+        if (heads.length === 0) return;
+        table.querySelectorAll("tbody tr").forEach((row) => Array.from(row.children).forEach((cell, index) => { if (heads[index] && cell.getAttribute("data-label") !== heads[index]) cell.setAttribute("data-label", heads[index]); }));
+      });
+    };
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+}
+
 export function Layout() {
-  const { user, isStaff } = useAuth();
+  useResponsiveTables();
+  const { user, isStaff, isFinance, has } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
 
@@ -194,8 +212,9 @@ export function Layout() {
           <nav className={`mast__nav${menuOpen ? " open" : ""}`} aria-label="Main">
             <NavLink to="/homes">Homes</NavLink>
             <NavLink to={user ? "/owner/properties" : "/list"}>For owners</NavLink>
-            {user && <NavLink to="/my-rentals">My rentals</NavLink>}
+            {user && <NavLink to={has("tenant") ? "/my-home" : "/my-rentals"} className={({ isActive }) => (isActive || ["/my-rentals", "/my-home", "/my-bills", "/saved"].some((path) => location.pathname.startsWith(path)) ? "active" : undefined)}>My home</NavLink>}
             {isStaff && <NavLink to="/admin">Admin</NavLink>}
+            {isFinance && <NavLink to="/finance">Finance</NavLink>}
             <NavLink to="/list" className="mast__mobile-only">List your property</NavLink>
             {!user && <NavLink to="/register" className="mast__mobile-only">Create account</NavLink>}
           </nav>
@@ -253,7 +272,7 @@ function SiteFooter() {
               {user ? (
                 <>
                   <li><Link to="/account">My profile</Link></li>
-                  <li><Link to="/my-rentals">My rentals</Link></li>
+                  <li><Link to="/my-rentals">My home</Link></li>
                   <li><Link to="/transfers">Ownership transfers</Link></li>
                   <li><Link to="/notifications">Notifications</Link></li>
                 </>
@@ -272,12 +291,14 @@ function SiteFooter() {
   );
 }
 
-export function SubNav({ items }: { items: { to: string; label: string; end?: boolean; count?: number }[] }) {
+export function SubNav({ items }: { items: { to: string; label: string; end?: boolean; count?: number; also?: string[] }[] }) {
+  const { pathname } = useLocation();
   return (
     <div className="subnav">
       <div className="container" role="navigation" aria-label="Section">
         {items.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.end}>
+          // "also" keeps a menu item lit while the person is on one of the pages that belong under it.
+          <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive || item.also?.some((prefix) => pathname.startsWith(prefix)) ? "active" : undefined)}>
             {item.label}
             {item.count ? <span className="count">{item.count}</span> : null}
           </NavLink>
@@ -288,7 +309,6 @@ export function SubNav({ items }: { items: { to: string; label: string; end?: bo
 }
 
 export function AdminLayout() {
-  const { isSuperAdmin } = useAuth();
   const queue = useQuery({
     queryKey: ["admin", "counts"],
     queryFn: async () => {
@@ -302,21 +322,18 @@ export function AdminLayout() {
     },
     refetchInterval: 60_000,
   });
+  const q = queue.data;
 
+  // Five doors. Today shows everything waiting; the rest of the areas are one click away under "More".
   return (
     <>
       <SubNav
         items={[
-          { to: "/admin", label: "Review desk", end: true, count: queue.data?.pending },
-          { to: "/admin/properties", label: "Properties" },
-          { to: "/admin/cases", label: "Cases", count: queue.data?.requests },
-          { to: "/admin/tenancies", label: "Tenancies" },
-          { to: "/admin/transfers", label: "Transfers", count: queue.data?.transfers },
-          { to: "/maintenance", label: "Maintenance", count: queue.data?.maintenance },
+          { to: "/admin", label: "Today", end: true, count: q ? q.pending + q.transfers + q.maintenance : undefined },
+          { to: "/admin/cases", label: "Deals", count: q?.requests, also: ["/admin/rent-requests"] },
+          { to: "/admin/properties", label: "Properties", count: q?.pending },
           { to: "/admin/people", label: "People" },
-          { to: "/admin/announcements", label: "Announcements" },
-          { to: "/admin/audit", label: "Audit log" },
-          ...(isSuperAdmin ? [{ to: "/admin/earnings", label: "Earnings" }, { to: "/admin/settings", label: "Settings" }] : []),
+          { to: "/admin/more", label: "More", also: ["/admin/tenancies", "/admin/transfers", "/admin/announcements", "/admin/audit", "/admin/earnings", "/admin/settings"] },
         ]}
       />
       <Outlet />
@@ -324,20 +341,95 @@ export function AdminLayout() {
   );
 }
 
-export function OwnerLayout() {
-  // Small numbers on the menu: requests waiting and problems reported by tenants.
-  const summary = useQuery({ queryKey: ["owner", "summary"], queryFn: () => api.get<{ pendingRequests: number; openMaintenance: number }>("/owner/summary"), refetchInterval: 60_000 });
+// The accountant's area: the books for rent, bills, refunds and matching to statements.
+export function FinanceLayout() {
+  const summary = useQuery({ queryKey: ["finance", "summary"], queryFn: () => api.get<{ toApprove: number; toReconcile: number; disputed: number; overdue: number; payoutsToPay: number; depositsToReturn: number }>("/finance/summary"), refetchInterval: 60_000 });
+  const d = summary.data;
   return (
     <>
       <SubNav
         items={[
-          { to: "/owner/properties", label: "My properties", end: true },
-          { to: "/owner/requests", label: "Offers", count: summary.data?.pendingRequests },
-          { to: "/owner/tenants", label: "Tenants and leases" },
-          { to: "/maintenance", label: "Maintenance", count: summary.data?.openMaintenance },
-          { to: "/list", label: "List a property" },
+          { to: "/finance", label: "Today", end: true, count: d ? d.toApprove + d.toReconcile + d.overdue : undefined },
+          { to: "/finance/invoices", label: "Money", also: ["/finance/reconcile", "/finance/approvals", "/finance/payouts", "/finance/deposits"] },
+          { to: "/finance/cases", label: "Deals" },
+          { to: "/finance/settings", label: "Settings" },
         ]}
       />
+      <Outlet />
+    </>
+  );
+}
+
+// Bills, reconcile and approvals are three views of the same job, so they share one place with tabs.
+export function MoneyLayout() {
+  const summary = useQuery({ queryKey: ["finance", "summary"], queryFn: () => api.get<{ toApprove: number; toReconcile: number; disputed: number; overdue: number; payoutsToPay: number; depositsToReturn: number }>("/finance/summary"), refetchInterval: 60_000 });
+  const d = summary.data;
+  const tab = ({ isActive }: { isActive: boolean }) => (isActive ? "active" : undefined);
+  return (
+    <>
+      <div className="container tabstrip" role="navigation" aria-label="Money">
+        <NavLink to="/finance/invoices" className={tab}>Bills{d?.overdue ? <span className="count">{d.overdue}</span> : null}</NavLink>
+        <NavLink to="/finance/reconcile" className={tab}>Match to statement{d?.toReconcile ? <span className="count">{d.toReconcile}</span> : null}</NavLink>
+        <NavLink to="/finance/payouts" className={tab}>Owner payouts{d?.payoutsToPay ? <span className="count">{d.payoutsToPay}</span> : null}</NavLink>
+        <NavLink to="/finance/deposits" className={tab}>Deposits{d?.depositsToReturn ? <span className="count">{d.depositsToReturn}</span> : null}</NavLink>
+        <NavLink to="/finance/approvals" className={tab}>Refunds to approve{d?.toApprove ? <span className="count">{d.toApprove}</span> : null}</NavLink>
+      </div>
+      <Outlet />
+    </>
+  );
+}
+
+export function OwnerLayout() {
+  // What needs the owner shows on the dashboard. The menu has three doors.
+  const summary = useQuery({ queryKey: ["owner", "summary"], queryFn: () => api.get<{ pendingRequests: number; openMaintenance: number }>("/owner/summary"), refetchInterval: 60_000 });
+  const d = summary.data;
+  return (
+    <>
+      <SubNav
+        items={[
+          { to: "/owner", label: "Dashboard", end: true, count: d ? d.pendingRequests + d.openMaintenance : undefined, also: ["/owner/requests"] },
+          { to: "/owner/properties", label: "Properties" },
+          { to: "/owner/money", label: "Money" },
+          { to: "/owner/tenants", label: "Tenants and leases" },
+        ]}
+      />
+      <Outlet />
+    </>
+  );
+}
+
+// A renter or tenant's own area: requests, the home they live in, and saved homes.
+export function HomeLayout() {
+  const { user } = useAuth();
+  const cases = useQuery({ queryKey: ["cases", "mine"], queryFn: () => api.get<Page<{ id: string; status: string; waitingOn: string | null; property: { name: string }; unit: { unitNumber: string } }>>("/cases", { role: "renter", view: "all", pageSize: 50 }), enabled: !!user });
+  const bills = useQuery({ queryKey: ["bills", "mine"], queryFn: () => api.get<{ due: number; overdue: number; items: { id: string; code: string; balance: number; overdue: boolean; status: string }[] }>("/bills"), enabled: !!user });
+
+  // The one thing that matters most right now, shown above every page in this area.
+  const waiting = cases.data?.items.find((item) => item.status === "Pending" && item.waitingOn === "renter");
+  const late = bills.data?.items.find((item) => item.overdue);
+  const next = late
+    ? { title: "A bill is overdue", text: `${late.code}: PHP ${late.balance.toLocaleString("en-PH")} is waiting to be paid.`, to: `/my-bills/${late.id}`, label: "See the bill" }
+    : waiting
+      ? { title: "RentEasy is waiting for your answer", text: `About ${waiting.property.name}, ${waiting.unit.unitNumber}. A short reply keeps your request moving.`, to: `/cases/${waiting.id}`, label: "Reply" }
+      : null;
+
+  return (
+    <>
+      <SubNav
+        items={[
+          { to: "/my-rentals", label: "My requests", count: cases.data?.items.filter((item) => item.status === "Pending" && item.waitingOn === "renter").length },
+          { to: "/my-home", label: "My home", count: bills.data?.overdue, also: ["/my-bills"] },
+          { to: "/saved", label: "Saved" },
+        ]}
+      />
+      {next && (
+        <div className="container">
+          <div className="nextcard">
+            <div><b>{next.title}</b><p>{next.text}</p></div>
+            <Link className="btn" to={next.to}>{next.label}</Link>
+          </div>
+        </div>
+      )}
       <Outlet />
     </>
   );

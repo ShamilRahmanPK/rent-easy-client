@@ -9,6 +9,11 @@ import OwnerCaseView from "./OwnerCaseView";
 import RenterCaseView from "./RenterCaseView";
 import StaffCaseView from "./StaffCaseView";
 import "../../styles/cases.css";
+import "../../styles/inbox.css";
+
+// Four plain steps for the renter. The detailed bar stays for the owner-facing team views.
+const PLAIN_STEPS = ["You ask", "We check", "Owner says yes", "You move in"];
+const PLAIN_AT: Record<CaseStage, number> = { Submitted: 0, InReview: 1, RenterConfirmed: 1, OfferedToOwner: 2, OwnerDeclined: 2, OwnerAccepted: 3, Completed: 4, Closed: 0 };
 
 // The one page for a rental case. The same address shows a different view to the renter, the owner and the RentEasy team.
 export default function CaseDetail() {
@@ -28,10 +33,11 @@ export default function CaseDetail() {
     queryClient.invalidateQueries({ queryKey: ["admin"] });
     queryClient.invalidateQueries({ queryKey: ["owner"] });
   };
-  const back = data.view === "staff" ? { to: "/admin/cases", label: "All cases" } : data.view === "owner" ? { to: "/owner/requests", label: "Offers" } : { to: "/my-rentals", label: "My rentals" };
+  const back = data.view === "finance" ? { to: "/finance/cases", label: "All cases" } : data.view === "staff" ? { to: "/admin/cases", label: "All cases" } : data.view === "owner" ? { to: "/owner/requests", label: "Offers" } : { to: "/my-rentals", label: "My requests" };
   const open = data.status === "Pending";
   const stageIndex = STAGE_STEPS.findIndex((step) => step.key === (data.stage === "OwnerDeclined" ? "OfferedToOwner" : data.stage));
-  const showSteps = data.view !== "owner";
+  const showSteps = data.view === "staff" || data.view === "finance";
+  const plainAt = PLAIN_AT[data.stage as CaseStage] ?? 0;
 
   return (
     <div className="container page">
@@ -62,9 +68,23 @@ export default function CaseDetail() {
           })}
         </ol>
       )}
+      {data.view === "renter" && (
+        <ol className="plainsteps" aria-label="Progress">
+          {PLAIN_STEPS.map((label, index) => {
+            const done = index < plainAt;
+            const current = open && index === plainAt;
+            return (
+              <li key={label} className={`${done ? "is-done" : ""} ${current ? "is-current" : ""} ${!open && data.status !== "Approved" ? "is-closed" : ""}`}>
+                <span className="plainsteps__dot">{done ? "✓" : index + 1}</span>
+                <span>{label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {data.view === "renter" && <RenterCaseView data={data} refresh={refresh} />}
       {data.view === "owner" && <OwnerCaseView data={data} refresh={refresh} />}
-      {data.view === "staff" && <StaffCaseView data={data} refresh={refresh} />}
+      {(data.view === "staff" || data.view === "finance") && <StaffCaseView data={data} refresh={refresh} />}
     </div>
   );
 }

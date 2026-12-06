@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "../../api/client";
+import { useAuth } from "../../auth/AuthContext";
 import CaseThread from "../../components/CaseThread";
 import { useToast } from "../../components/Toast";
 import { Alert, Field, Modal, Tabs } from "../../components/ui";
@@ -132,9 +133,13 @@ function AdvanceModal({ data, onClose, refresh }: { data: StaffCase; onClose: ()
 function RefundModal({ data, onClose, refresh }: { data: StaffCase; onClose: () => void; refresh: () => void }) {
   const [values, setValues] = useState({ amount: String(data.money.held), method: "gcash" as PaymentMethod, reference: "", note: "", receivedAt: today() });
   const [receipt, setReceipt] = useState<File | null>(null);
+  // An admin only asks. The accountant (or a super admin) approves and pays, so nobody sends money out alone.
+  const { isFinance } = useAuth();
   return (
-    <ActionModal title="Record a refund" caseId={data.id} action="refund" onClose={onClose} refresh={refresh} submitLabel="Record the refund" build={() => paymentForm(values, receipt)} wide>
-      <p className="muted">Record money you already sent back to the renter. Up to {peso(data.money.held)} is held. The renter is told.</p>
+    <ActionModal title={isFinance ? "Record a refund" : "Ask for a refund"} caseId={data.id} action="refund" onClose={onClose} refresh={refresh} submitLabel={isFinance ? "Record the refund" : "Ask the accountant"} build={() => paymentForm(values, receipt)} wide>
+      {isFinance
+        ? <p className="muted">Record money you sent back to the renter. Up to {peso(data.money.held)} is held. The renter is told.</p>
+        : <p className="muted">Ask the accountant to refund up to {peso(data.money.held)} to the renter. Nothing is paid until the accountant approves it, and the renter is told then.</p>}
       <PaymentFields values={values} setValues={setValues} receipt={receipt} setReceipt={setReceipt} />
     </ActionModal>
   );
@@ -346,6 +351,7 @@ export default function StaffCaseView({ data, refresh }: { data: StaffCase; refr
             <Row label="Advance received">{peso(data.money.advanceReceived)}</Row>
             <Row label="Refunded">{peso(data.money.refunded)}</Row>
             <Row label="Service fee kept">{peso(data.money.serviceFeeKept)}</Row>
+            {data.money.refundPending > 0 && <Row label="Refund waiting for approval">{peso(data.money.refundPending)}</Row>}
             <Row label="Held now">{peso(data.money.held)}</Row>
             <p className="muted small">
               Planned service fee: {peso(data.serviceFee.amount)} ({data.serviceFee.mode === "percent" ? `${data.serviceFee.value}% of the first month` : "fixed"}). It is kept from the advance when the deal is completed. Suggested advance: {peso(data.terms.advanceAmount)} ({data.terms.advanceMonths} {data.terms.advanceMonths === 1 ? "month" : "months"}).
@@ -360,12 +366,19 @@ export default function StaffCaseView({ data, refresh }: { data: StaffCase; refr
                 {data.payments.map((payment) => (
                   <li key={payment.id}>
                     <div>
-                      <b>{payment.kind === "advance" ? "Advance" : payment.kind === "refund" ? "Refund" : "Service fee"}</b>
+                      <b>{payment.kind === "advance" ? "Advance" : payment.kind === "refund" ? "Refund" : payment.kind === "applied_to_rent" ? "Applied to rent" : "Service fee"}</b>
+                      {payment.approval === "Pending" && <span className="tag tag--pending" style={{ marginLeft: 6 }}>Waiting for the accountant</span>}
+                      {payment.approval === "Rejected" && <span className="tag tag--bad" style={{ marginLeft: 6 }}>Not approved</span>}
+                      {(payment.kind === "advance" || (payment.kind === "refund" && payment.approval === "Approved")) && (
+                        <span className={`tag ${payment.check === "Confirmed" ? "tag--ok" : payment.check === "Disputed" ? "tag--bad" : ""}`} style={{ marginLeft: 6 }}>{payment.check === "Confirmed" ? "Matched" : payment.check === "Disputed" ? "Disputed" : "Not matched yet"}</span>
+                      )}
                       <span className="muted small"> {PAYMENT_METHOD_LABEL[payment.method]}{payment.reference ? ` · ${payment.reference}` : ""} · {formatDate(payment.receivedAt)} · by {payment.recordedBy}</span>
                       {payment.note && <div className="muted small">{payment.note}</div>}
+                      {payment.approval === "Rejected" && payment.approvalNote && <div className="muted small">Why: {payment.approvalNote}</div>}
+                      {payment.check !== "Unchecked" && <div className="muted small">{payment.check === "Confirmed" ? "Matched" : "Disputed"} by {payment.checkedBy}{payment.statementRef ? ` · ${payment.statementRef}` : ""}</div>}
                       {payment.files.map((file) => file.downloadUrl && <a key={file.id} className="link small" href={file.downloadUrl}>Receipt: {file.originalName}</a>)}
                     </div>
-                    <b className={payment.kind === "refund" ? "scase__neg" : undefined}>{payment.kind === "refund" ? "-" : ""}{peso(payment.amount)}</b>
+                    <b className={payment.kind === "refund" ? "scase__neg" : undefined} style={payment.approval === "Rejected" ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>{payment.kind === "refund" ? "-" : ""}{peso(payment.amount)}</b>
                   </li>
                 ))}
               </ul>

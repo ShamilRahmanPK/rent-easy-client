@@ -1,4 +1,4 @@
-export type Role = "user" | "tenant" | "owner" | "admin" | "super_admin";
+export type Role = "user" | "tenant" | "owner" | "admin" | "accountant" | "super_admin";
 
 export interface Page<T> {
   items: T[];
@@ -177,6 +177,10 @@ export interface Tenancy {
   status: "Active" | "Ended";
   startDate: string;
   endDate: string | null;
+  noticeGivenAt: string | null;
+  noticeReason: string | null;
+  renewalAskedAt: string | null;
+  depositReturn: import("./financeTypes").DepositReturn | null;
   unit: { id: string; code: string; unitNumber: string };
   property: { id: string; code: string; name: string };
   tenant?: { id: string; userId: string; fullName: string; email?: string };

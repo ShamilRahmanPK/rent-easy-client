@@ -6,6 +6,7 @@ import { useCurrency } from "../lib/currency";
 import { formatMoney, unitTypeLabel } from "../lib/format";
 import type { Property, Unit } from "../lib/types";
 import { BulkUnitsModal } from "./BulkUnitsModal";
+import { NumberTrio, useOwnerStats } from "./ListingNumbers";
 import { useToast } from "./Toast";
 import { UnitModal } from "./UnitModal";
 import { ConfirmModal, Empty } from "./ui";
@@ -18,6 +19,7 @@ export function UnitsPanel({ property, onChanged }: { property: Property; onChan
   const [bulk, setBulk] = useState(false);
   const [removing, setRemoving] = useState<Unit | null>(null);
   const units = property.units ?? [];
+  const stats = useOwnerStats();
   const roomByRoom = property.rentMode === "by_room";
   const noun = roomByRoom ? "room" : "unit";
 
@@ -52,7 +54,7 @@ export function UnitsPanel({ property, onChanged }: { property: Property; onChan
         <div className="unitlist">
           {units.map((unit) => (
             <div key={unit.id} className="unitlist__row">
-              <span><b>{unit.unitNumber}</b><br /><span className="muted small">{unitTypeLabel(unit.unitType, unit.commercialUse)}{unit.floor !== null ? ` · floor ${unit.floor}` : ""}</span></span>
+              <span><b>{unit.unitNumber}</b><br /><span className="muted small">{unitTypeLabel(unit.unitType, unit.commercialUse)}{unit.floor !== null ? ` · floor ${unit.floor}` : ""}</span>{stats.data?.byUnit[unit.id] && <><br /><NumberTrio counts={stats.data.byUnit[unit.id].recent} label="30 days" /></>}</span>
               <span className="nowrap">{formatMoney(unit.monthlyRent, currency)} <span className="muted small">/ month</span></span>
               <button type="button" className="link small" onClick={() => setEditing({ unit })}>Edit</button>
               <button type="button" className="link link--danger small" onClick={() => setRemoving(unit)}>Remove</button>

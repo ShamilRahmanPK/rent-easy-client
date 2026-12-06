@@ -1,0 +1,30 @@
+/* "What needs you" lists and the hub of less-used areas. One look, one next step. */
+.inbox { display: grid; gap: 10px; }
+.inbox__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-decoration: none; color: inherit; }
+.inbox__row:hover { border-color: var(--green); }
+.inbox__row.is-hot { border-color: var(--brass); background: var(--brass-soft); }
+.inbox__count { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--line-soft); }
+.inbox__row.is-hot .inbox__count { background: var(--brass); color: #fff; }
+.inbox__title { font-weight: 600; }
+.inbox__hint { color: var(--muted); font-size: 13.5px; }
+.inbox__go { color: var(--green); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.inbox__calm { display: flex; gap: 12px; align-items: center; padding: 16px 18px; border-radius: 12px; background: var(--ok-soft); color: var(--ok); font-weight: 500; }
+.hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.hub__card { display: block; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-decoration: none; color: inherit; }
+.hub__card:hover { border-color: var(--green); }
+.hub__card b { display: block; font-family: var(--font-display); font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+.hub__card span { color: var(--muted); font-size: 13.5px; }
+.hub__card .count { margin-left: 8px; }
+.tabstrip { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 18px; }
+.tabstrip a { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 15px; font-size: 13.5px; text-decoration: none; color: inherit; }
+.tabstrip a.active { background: var(--green); border-color: var(--green); color: #fff; }
+.tabstrip .count { margin-left: 6px; }
+.nextcard { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: center; margin-top: 18px; padding: 14px 18px; border-radius: 12px; border-left: 4px solid var(--brass); background: var(--brass-soft); }
+.nextcard p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.plainsteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0 0 22px; padding: 0; }
+.plainsteps li { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--line-soft); color: var(--muted); font-size: 14px; }
+.plainsteps li.is-done { background: var(--ok-soft); color: var(--ok); }
+.plainsteps li.is-current { background: var(--green); color: #fff; font-weight: 600; }
+.plainsteps li.is-closed { opacity: .55; }
+.plainsteps__dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.55); font-size: 12px; font-weight: 700; flex: none; }
+@media (max-width: 700px) { .plainsteps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .inbox__row { grid-template-columns: 36px minmax(0, 1fr); } .inbox__go { display: none; } }

@@ -13,6 +13,8 @@ export function safeReturnPath(from: string | null | undefined, roles: Role[] | 
   const isStaff = !!roles?.some((role) => role === "admin" || role === "super_admin");
   const isSuperAdmin = !!roles?.includes("super_admin");
   if ((path === "/admin/settings" || path.startsWith("/admin/settings/")) && !isSuperAdmin) return null;
+  const isFinance = !!roles?.some((role) => role === "accountant" || role === "super_admin");
+  if ((path === "/finance" || path.startsWith("/finance/")) && !isFinance) return null;
   if ((path === "/admin" || path.startsWith("/admin/")) && !isStaff) return null;
   return from;
 }

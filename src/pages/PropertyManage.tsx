@@ -7,6 +7,7 @@ import { DocumentsPanel, PhotosPanel } from "../components/FilesPanel";
 import { PropertyFields, payloadFromValues, valuesFromProperty } from "../components/PropertyFields";
 import { useToast } from "../components/Toast";
 import { BulkUnitsModal } from "../components/BulkUnitsModal";
+import { NumberTrio, useOwnerStats } from "../components/ListingNumbers";
 import { KindBadge } from "../components/KindPicker";
 import TransferOwnershipButton from "../components/TransferOwnershipButton";
 import { UnitModal } from "../components/UnitModal";
@@ -25,6 +26,7 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
   const queryClient = useQueryClient();
   const tab = params.get("tab") ?? "overview";
   const currency = useCurrency();
+  const stats = useOwnerStats();
 
   const [unitModal, setUnitModal] = useState<{ unit?: Unit } | null>(null);
   const [bulkModal, setBulkModal] = useState(false);
@@ -296,7 +298,7 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
             ) : (
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th>{property.rentMode === "by_room" ? "Room" : "Unit"}</th><th>Rooms</th><th>Area</th><th>Rent</th><th>Status</th><th>Photos</th><th></th></tr></thead>
+                  <thead><tr><th>{property.rentMode === "by_room" ? "Room" : "Unit"}</th><th>Rooms</th><th>Area</th><th>Rent</th><th>Status</th><th>Last 30 days</th><th>Photos</th><th></th></tr></thead>
                   <tbody>
                     {property.units!.map((unit) => (
                       <tr key={unit.id}>
@@ -305,6 +307,7 @@ export default function PropertyManage({ admin = false }: { admin?: boolean }) {
                         <td className="nowrap">{unit.floorArea} m²</td>
                         <td className="nowrap">{formatMoney(unit.monthlyRent, currency)}</td>
                         <td><StatusTag value={unit.status} /></td>
+                        <td>{!admin && stats.data?.byUnit[unit.id] ? <NumberTrio counts={stats.data.byUnit[unit.id].recent} /> : <span className="muted small">-</span>}</td>
                         <td><button type="button" className="link small" onClick={() => setPhotoUnit(unit)}>{unit.photos.length} photo{unit.photos.length === 1 ? "" : "s"}</button></td>
                         <td className="right nowrap">
                           <span className="row row--end" style={{ gap: 14 }}>

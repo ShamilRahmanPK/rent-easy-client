@@ -13,6 +13,18 @@ export interface MaintenanceComment {
   mine: boolean;
 }
 
+export type RepairApproval = "NotAsked" | "NotNeeded" | "Asked" | "Approved" | "Declined";
+export interface RepairInfo {
+  approval: RepairApproval | null;
+  estimate: number | null;
+  vendor: string | null;
+  approvalNote: string | null;
+  cost: number | null;
+  payer: "owner" | "tenant" | null;
+  costNote: string | null;
+  billId: string | null;
+}
+
 export interface MaintenanceItem {
   id: string;
   category: MaintenanceCategory;
@@ -31,6 +43,8 @@ export interface MaintenanceItem {
   commentCount: number;
   // "status:Resolved", "status:Closed", "comment", "upload" ...
   actions: string[];
+  sides: Array<"tenant" | "owner" | "staff">;
+  repair: RepairInfo;
   files?: FileItem[];
   comments?: MaintenanceComment[];
 }
@@ -84,7 +98,7 @@ export function stageIndex(status: MaintenanceStatus): number {
 
 // What the status buttons say, and whether they ask for a note.
 export const STATUS_ACTIONS: Record<string, { label: string; title: string; noteLabel: string; noteRequired?: boolean; danger?: boolean; primary?: boolean }> = {
-  Acknowledged: { label: "We have received it", title: "Let the tenant know you received it", noteLabel: "A short message for the tenant (optional)", primary: true },
+  Acknowledged: { label: "We have received it", title: "Tell the tenant we received it", noteLabel: "A short message for the tenant (optional)", primary: true },
   InProgress: { label: "Work has started", title: "Work has started", noteLabel: "When will it be fixed? (optional)", primary: true },
   Resolved: { label: "It is fixed", title: "Mark it as fixed", noteLabel: "What was done? (optional)", primary: true },
   Closed: { label: "Yes, it is fixed", title: "Confirm it is fixed", noteLabel: "Anything to add? (optional)", primary: true },
@@ -92,24 +106,27 @@ export const STATUS_ACTIONS: Record<string, { label: string; title: string; note
   Cancelled: { label: "Cancel this request", title: "Cancel this request", noteLabel: "Why are you cancelling? (optional)", danger: true },
 };
 
-export type Side = "tenant" | "manager" | "viewer";
+export type Side = "tenant" | "team" | "owner";
 
-// Who is looking, worked out from what they are allowed to do.
+// Who is looking. A person can be a tenant elsewhere and the owner here, so the server says which side they are on for this request.
 export function viewerSide(item: MaintenanceItem): Side {
-  if (item.actions.some((action) => action === "status:Closed" || action === "status:Cancelled" || (action === "status:Open" && item.status === "Resolved"))) return "tenant";
-  if (item.actions.some((action) => ["status:Acknowledged", "status:InProgress", "status:Resolved"].includes(action))) return "manager";
-  return "viewer";
+  if (item.sides.includes("staff")) return "team";
+  if (item.sides.includes("owner")) return "owner";
+  return "tenant";
 }
 
 // One plain sentence about what happens next, for the person looking.
 export function nextStep(item: MaintenanceItem, side: Side): string {
+  const asked = item.repair.approval === "Asked";
   switch (item.status) {
     case "Open":
-      return side === "manager" ? "A tenant reported this. Let them know you have received it, then arrange the repair." : "Sent. The owner and the RentEasy team were told. You will be notified when they respond.";
+      return side === "team" ? "A tenant reported this. Confirm you received it, then price the job." : side === "owner" ? "A tenant reported a problem. RentEasy is looking into it and will arrange the repair. You are only asked if the cost is high." : "Sent. RentEasy was told and will arrange the repair. You will be notified of every step.";
     case "Acknowledged":
-      return side === "manager" ? "You have told the tenant you received it. Mark it as started when work begins." : "The owner has received your report and will arrange the repair.";
     case "InProgress":
-      return side === "manager" ? "Work is under way. Mark it as fixed when the repair is done." : "Work has started. You will be asked to confirm when it is fixed.";
+      if (asked) return side === "owner" ? "RentEasy priced this repair and needs your agreement before it goes ahead." : side === "team" ? "Waiting for the owner to agree to the price." : "RentEasy is arranging the repair. It is waiting for the owner’s agreement.";
+      if (item.repair.approval === "Declined") return side === "team" ? "The owner declined the price. Price it again, or find another way." : side === "owner" ? "You declined this price. RentEasy will look for another way." : "RentEasy is finding another way to repair this.";
+      if (item.status === "Acknowledged") return side === "team" ? "Price the job, arrange the work, then mark it as started." : side === "owner" ? "RentEasy is arranging the repair." : "RentEasy has your report and is arranging the repair.";
+      return side === "team" ? "Work is under way. Mark it as fixed when it is done, and record the cost." : side === "owner" ? "Work is under way. RentEasy is looking after it." : "Work has started. You will be asked to confirm when it is fixed.";
     case "Resolved":
       return side === "tenant" ? "It was marked as fixed. Please confirm it is fixed, or tell us what is still wrong. It closes by itself after 7 days." : "Marked as fixed. Waiting for the tenant to confirm. It closes by itself after 7 days.";
     case "Closed":
@@ -119,6 +136,6 @@ export function nextStep(item: MaintenanceItem, side: Side): string {
   }
 }
 
-export const MAX_FILES = 8;
-export const MAX_FILE_MB = 10;
 export const FILE_ACCEPT = "image/jpeg,image/png,application/pdf";
+export const MAX_FILE_MB = 10;
+export const MAX_FILES = 8;

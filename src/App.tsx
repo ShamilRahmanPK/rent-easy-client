@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
-import { AdminLayout, Layout, OwnerLayout } from "./components/Layout";
+import { AdminLayout, FinanceLayout, HomeLayout, Layout, MoneyLayout, OwnerLayout } from "./components/Layout";
 import { RequireAuth } from "./components/RequireAuth";
 import { Empty, Spinner } from "./components/ui";
 import Account from "./pages/Account";
@@ -9,7 +9,10 @@ import ListingDetail from "./pages/ListingDetail";
 import Home from "./pages/Home";
 import Listings from "./pages/Listings";
 import Login from "./pages/Login";
-import MyRentals from "./pages/MyRentals";
+import MyRequests from "./pages/MyRequests";
+import MyHome from "./pages/MyHome";
+import OwnerDashboard from "./pages/owner/OwnerDashboard";
+import More from "./pages/admin/More";
 import CaseDetail from "./pages/cases/CaseDetail";
 import Saved from "./pages/Saved";
 import LeasePage from "./pages/leases/LeasePage";
@@ -26,13 +29,22 @@ import ResetPassword from "./pages/ResetPassword";
 import VerifyEmail from "./pages/VerifyEmail";
 import AdminCases from "./pages/admin/Cases";
 import AdminEarnings from "./pages/admin/Earnings";
+import FinanceOverview from "./pages/finance/FinanceOverview";
+import FinanceInvoices from "./pages/finance/Invoices";
+import InvoiceDetail from "./pages/finance/InvoiceDetail";
+import FinanceReconcile from "./pages/finance/Reconcile";
+import FinanceApprovals from "./pages/finance/Approvals";
+import FinanceSettings from "./pages/finance/FinanceSettings";
+import MyBills from "./pages/MyBills";
+import Payouts from "./pages/finance/Payouts";
+import Deposits from "./pages/finance/Deposits";
+import OwnerMoney, { OwnerStatement } from "./pages/owner/OwnerMoney";
 import AdminProperties from "./pages/admin/AdminProperties";
 import AdminTransfers from "./pages/admin/AdminTransfers";
 import Announcements from "./pages/admin/Announcements";
 import AuditLog from "./pages/admin/AuditLog";
 import People from "./pages/admin/People";
 import PersonDetail from "./pages/admin/PersonDetail";
-import RentRequests from "./pages/admin/RentRequests";
 import ReviewDesk from "./pages/admin/ReviewDesk";
 import Settings from "./pages/admin/Settings";
 import Tenancies from "./pages/admin/Tenancies";
@@ -64,8 +76,13 @@ export default function App() {
         <Route element={<RequireAuth />}>
           <Route path="account" element={<Account />} />
           <Route path="notifications" element={<Notifications />} />
-          <Route path="my-rentals" element={<MyRentals />} />
-          <Route path="saved" element={<Saved />} />
+          <Route element={<HomeLayout />}>
+            <Route path="my-rentals" element={<MyRequests />} />
+            <Route path="my-home" element={<MyHome />} />
+            <Route path="saved" element={<Saved />} />
+            <Route path="my-bills" element={<MyBills />} />
+            <Route path="my-bills/:id" element={<InvoiceDetail tenantView />} />
+          </Route>
           <Route path="cases/:id" element={<CaseDetail />} />
           <Route path="maintenance" element={<MaintenanceList />} />
           <Route path="maintenance/:id" element={<MaintenanceDetail />} />
@@ -78,12 +95,30 @@ export default function App() {
           <Route path="properties/:id" element={<PropertyRedirect />} />
 
           <Route path="owner" element={<OwnerLayout />}>
-            <Route index element={<Navigate to="properties" replace />} />
+            <Route index element={<OwnerDashboard />} />
             <Route path="properties" element={<MyProperties />} />
             <Route path="requests" element={<OwnerRequests />} />
+            <Route path="money" element={<OwnerMoney />} />
+            <Route path="money/:id" element={<OwnerStatement />} />
             <Route path="tenants" element={<OwnerTenants />} />
             <Route path="properties/new" element={<Navigate to="/list" replace />} />
             <Route path="properties/:id" element={<PropertyManage />} />
+          </Route>
+        </Route>
+
+        <Route element={<RequireAuth need="finance" />}>
+          <Route path="finance" element={<FinanceLayout />}>
+            <Route index element={<FinanceOverview />} />
+            <Route element={<MoneyLayout />}>
+              <Route path="invoices" element={<FinanceInvoices />} />
+              <Route path="reconcile" element={<FinanceReconcile />} />
+              <Route path="approvals" element={<FinanceApprovals />} />
+              <Route path="payouts" element={<Payouts />} />
+              <Route path="deposits" element={<Deposits />} />
+            </Route>
+            <Route path="invoices/:id" element={<InvoiceDetail />} />
+            <Route path="cases" element={<AdminCases />} />
+            <Route path="settings" element={<FinanceSettings />} />
           </Route>
         </Route>
 
@@ -93,7 +128,8 @@ export default function App() {
             <Route path="properties" element={<AdminProperties />} />
             <Route path="properties/:id" element={<PropertyManage admin />} />
             <Route path="cases" element={<AdminCases />} />
-            <Route path="rent-requests" element={<RentRequests />} />
+            <Route path="rent-requests" element={<Navigate to="/admin/cases" replace />} />
+            <Route path="more" element={<More />} />
             <Route path="tenancies" element={<Tenancies />} />
             <Route path="transfers" element={<AdminTransfers />} />
             <Route path="people" element={<People />} />

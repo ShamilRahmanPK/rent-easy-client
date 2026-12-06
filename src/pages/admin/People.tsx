@@ -33,10 +33,11 @@ function StaffModal({ onClose }: { onClose: () => void }) {
         {error && <Alert>{error}</Alert>}
         <Field label="Full name">{(id) => <input id={id} className="input" required value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} />}</Field>
         <Field label="Email">{(id) => <input id={id} className="input" type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />}</Field>
-        <Field label="Role" hint="Super admins can also manage admins, settings and email wording.">
+        <Field label="Role" hint="An accountant keeps the books: bills, payments, refunds and matching to statements. Super admins can also manage staff, settings and email wording.">
           {(id) => (
             <select id={id} className="select" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
               <option value="admin">Admin</option>
+              <option value="accountant">Accountant</option>
               <option value="super_admin">Super admin</option>
             </select>
           )}
@@ -72,6 +73,7 @@ export default function People() {
   const owners = useCount("people", "/users", { role: "owner" });
   const tenants = useCount("people", "/users", { role: "tenant" });
   const admins = useCount("people", "/users", { role: "admin" });
+  const accountants = useCount("people", "/users", { role: "accountant" });
   const superAdmins = useCount("people", "/users", { role: "super_admin" });
   const suspended = useCount("people", "/users", { status: "Suspended" });
   const pick = (nextRole: string, nextStatus: string) => { setRole(nextRole); setStatus(nextStatus); setPage(1); };
@@ -84,6 +86,7 @@ export default function People() {
           { label: "Owners", value: owners, active: role === "owner" && !status, onClick: () => pick("owner", "") },
           { label: "Tenants", value: tenants, active: role === "tenant" && !status, onClick: () => pick("tenant", "") },
           { label: "Admins", value: admins, active: role === "admin" && !status, onClick: () => pick("admin", "") },
+          { label: "Accountants", value: accountants, active: role === "accountant" && !status, onClick: () => pick("accountant", "") },
           { label: "Super admins", value: superAdmins, active: role === "super_admin" && !status, onClick: () => pick("super_admin", "") },
           { label: "Suspended", value: suspended, tone: suspended ? "bad" : undefined, active: status === "Suspended", onClick: () => pick("", "Suspended") },
         ]} />
