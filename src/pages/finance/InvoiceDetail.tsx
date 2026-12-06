@@ -122,8 +122,9 @@ function ClaimModal({ invoice, onClose, done }: { invoice: Invoice; onClose: () 
   );
 }
 
-export default function InvoiceDetail({ tenantView = false }: { tenantView?: boolean }) {
-  const { id = "" } = useParams();
+export default function InvoiceDetail({ tenantView = false, openId }: { tenantView?: boolean; openId?: string }) {
+  const params = useParams();
+  const id = openId ?? params.id ?? "";
   const toast = useToast();
   const queryClient = useQueryClient();
   const [modal, setModal] = useState<null | "pay" | "line" | "void" | "claim">(null);

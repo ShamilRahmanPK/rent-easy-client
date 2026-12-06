@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
@@ -57,7 +57,9 @@ export default function People() {
   const { isSuperAdmin } = useAuth();
   const [search, setSearch] = useState("");
   const q = useDebounced(search);
-  const [role, setRole] = useState("");
+  const [params] = useSearchParams();
+  const [role, setRole] = useState(params.get("role") ?? "");
+  useEffect(() => { setRole(params.get("role") ?? ""); setPage(1); }, [params]);
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);

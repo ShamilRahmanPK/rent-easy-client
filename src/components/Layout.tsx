@@ -6,6 +6,7 @@ import { useCurrency } from "../lib/currency";
 import { useAuth } from "../auth/AuthContext";
 import { initials, timeAgo } from "../lib/format";
 import type { NotificationItem, Page, User } from "../lib/types";
+import { SideMenu, SidebarShell, type SideGroup } from "./SidebarShell";
 import { useToast } from "./Toast";
 
 export const BRAND = "RentEasy";
@@ -308,99 +309,77 @@ export function SubNav({ items }: { items: { to: string; label: string; end?: bo
   );
 }
 
+// How many tickets are waiting for this person. It shows next to "Tickets" in every menu.
+function useTicketCount() {
+  const query = useQuery({ queryKey: ["tickets", "count"], queryFn: () => api.get<{ mine: number }>("/tickets"), refetchInterval: 60_000 });
+  return query.data?.mine;
+}
+
 export function AdminLayout() {
+  const tickets = useTicketCount();
   const queue = useQuery({
     queryKey: ["admin", "counts"],
     queryFn: async () => {
-      const [pending, requests, transfers, maintenance] = await Promise.all([
+      const [pending, transfers] = await Promise.all([
         api.get<Page<unknown>>("/properties", { queue: "pending", pageSize: 1 }),
-        api.get<{ waitingOnTeam: number }>("/cases/summary"),
         api.get<Page<unknown>>("/transfers", { queue: "review", pageSize: 1 }),
-        api.get<{ toHandle: number }>("/maintenance/summary"),
       ]);
-      return { pending: pending.total, requests: requests.waitingOnTeam, transfers: transfers.total, maintenance: maintenance.toHandle };
+      return { pending: pending.total, transfers: transfers.total };
     },
     refetchInterval: 60_000,
   });
   const q = queue.data;
-
-  // Five doors. Today shows everything waiting; the rest of the areas are one click away under "More".
-  return (
-    <>
-      <SubNav
-        items={[
-          { to: "/admin", label: "Today", end: true, count: q ? q.pending + q.transfers + q.maintenance : undefined },
-          { to: "/admin/cases", label: "Deals", count: q?.requests, also: ["/admin/rent-requests"] },
-          { to: "/admin/properties", label: "Properties", count: q?.pending },
-          { to: "/admin/people", label: "People" },
-          { to: "/admin/more", label: "More", also: ["/admin/tenancies", "/admin/transfers", "/admin/announcements", "/admin/audit", "/admin/earnings", "/admin/settings"] },
-        ]}
-      />
-      <Outlet />
-    </>
-  );
+  const groups: SideGroup[] = [
+    { items: [{ to: "/admin", label: "Today", end: true }, { to: "/admin/tickets", label: "Tickets", count: tickets }] },
+    { label: "Homes and people", items: [
+      { to: "/admin/properties", label: "Houses", count: q?.pending },
+      { to: "/admin/people?role=owner", label: "Owners" },
+      { to: "/admin/tenancies", label: "Tenants" },
+      { to: "/admin/people", label: "People" },
+    ] },
+    { items: [{ to: "/admin/more", label: "More", also: ["/admin/cases", "/admin/transfers", "/admin/announcements", "/admin/audit", "/admin/earnings", "/admin/settings"], count: q?.transfers }] },
+  ];
+  return <SidebarShell title="RentEasy team" groups={groups} />;
 }
 
 // The accountant's area: the books for rent, bills, refunds and matching to statements.
 export function FinanceLayout() {
+  const tickets = useTicketCount();
   const summary = useQuery({ queryKey: ["finance", "summary"], queryFn: () => api.get<{ toApprove: number; toReconcile: number; disputed: number; overdue: number; payoutsToPay: number; depositsToReturn: number }>("/finance/summary"), refetchInterval: 60_000 });
   const d = summary.data;
-  return (
-    <>
-      <SubNav
-        items={[
-          { to: "/finance", label: "Today", end: true, count: d ? d.toApprove + d.toReconcile + d.overdue : undefined },
-          { to: "/finance/invoices", label: "Money", also: ["/finance/reconcile", "/finance/approvals", "/finance/payouts", "/finance/deposits"] },
-          { to: "/finance/cases", label: "Deals" },
-          { to: "/finance/settings", label: "Settings" },
-        ]}
-      />
-      <Outlet />
-    </>
-  );
+  const groups: SideGroup[] = [
+    { items: [{ to: "/finance", label: "Today", end: true }, { to: "/finance/tickets", label: "Tickets", count: tickets }] },
+    { label: "Money", items: [
+      { to: "/finance/invoices", label: "Bills", count: d?.overdue },
+      { to: "/finance/reconcile", label: "Match payments", count: d?.toReconcile },
+      { to: "/finance/payouts", label: "Owner payouts", count: d?.payoutsToPay },
+      { to: "/finance/deposits", label: "Deposits", count: d?.depositsToReturn },
+      { to: "/finance/approvals", label: "Refunds to approve", count: d?.toApprove },
+    ] },
+    { items: [{ to: "/finance/cases", label: "Deal money" }, { to: "/finance/settings", label: "Settings" }] },
+  ];
+  return <SidebarShell title="Accounts" groups={groups} />;
 }
 
-// Bills, reconcile and approvals are three views of the same job, so they share one place with tabs.
+// The money pages used to share a tab strip. The menu now lists them, so this only passes the page through.
 export function MoneyLayout() {
-  const summary = useQuery({ queryKey: ["finance", "summary"], queryFn: () => api.get<{ toApprove: number; toReconcile: number; disputed: number; overdue: number; payoutsToPay: number; depositsToReturn: number }>("/finance/summary"), refetchInterval: 60_000 });
-  const d = summary.data;
-  const tab = ({ isActive }: { isActive: boolean }) => (isActive ? "active" : undefined);
-  return (
-    <>
-      <div className="container tabstrip" role="navigation" aria-label="Money">
-        <NavLink to="/finance/invoices" className={tab}>Bills{d?.overdue ? <span className="count">{d.overdue}</span> : null}</NavLink>
-        <NavLink to="/finance/reconcile" className={tab}>Match to statement{d?.toReconcile ? <span className="count">{d.toReconcile}</span> : null}</NavLink>
-        <NavLink to="/finance/payouts" className={tab}>Owner payouts{d?.payoutsToPay ? <span className="count">{d.payoutsToPay}</span> : null}</NavLink>
-        <NavLink to="/finance/deposits" className={tab}>Deposits{d?.depositsToReturn ? <span className="count">{d.depositsToReturn}</span> : null}</NavLink>
-        <NavLink to="/finance/approvals" className={tab}>Refunds to approve{d?.toApprove ? <span className="count">{d.toApprove}</span> : null}</NavLink>
-      </div>
-      <Outlet />
-    </>
-  );
+  return <Outlet />;
 }
 
 export function OwnerLayout() {
-  // What needs the owner shows on the dashboard. The menu has three doors.
-  const summary = useQuery({ queryKey: ["owner", "summary"], queryFn: () => api.get<{ pendingRequests: number; openMaintenance: number }>("/owner/summary"), refetchInterval: 60_000 });
-  const d = summary.data;
-  return (
-    <>
-      <SubNav
-        items={[
-          { to: "/owner", label: "Dashboard", end: true, count: d ? d.pendingRequests + d.openMaintenance : undefined, also: ["/owner/requests"] },
-          { to: "/owner/properties", label: "Properties" },
-          { to: "/owner/money", label: "Money" },
-          { to: "/owner/tenants", label: "Tenants and leases" },
-        ]}
-      />
-      <Outlet />
-    </>
-  );
+  const tickets = useTicketCount();
+  const groups: SideGroup[] = [
+    { items: [{ to: "/owner", label: "Dashboard", end: true, also: ["/owner/requests"] }, { to: "/owner/tickets", label: "Tickets", count: tickets }] },
+    { label: "My property", items: [{ to: "/owner/properties", label: "My houses" }, { to: "/owner/tenants", label: "My tenants" }] },
+    { label: "Money", items: [{ to: "/owner/money", label: "Statements" }] },
+  ];
+  return <SidebarShell title="Owner" groups={groups} />;
 }
 
-// A renter or tenant's own area: requests, the home they live in, and saved homes.
+// A renter or tenant's own area: tickets, the home they live in, bills and saved homes.
 export function HomeLayout() {
   const { user } = useAuth();
+  const tickets = useTicketCount();
   const cases = useQuery({ queryKey: ["cases", "mine"], queryFn: () => api.get<Page<{ id: string; status: string; waitingOn: string | null; property: { name: string }; unit: { unitNumber: string } }>>("/cases", { role: "renter", view: "all", pageSize: 50 }), enabled: !!user });
   const bills = useQuery({ queryKey: ["bills", "mine"], queryFn: () => api.get<{ due: number; overdue: number; items: { id: string; code: string; balance: number; overdue: boolean; status: string }[] }>("/bills"), enabled: !!user });
 
@@ -413,24 +392,23 @@ export function HomeLayout() {
       ? { title: "RentEasy is waiting for your answer", text: `About ${waiting.property.name}, ${waiting.unit.unitNumber}. A short reply keeps your request moving.`, to: `/cases/${waiting.id}`, label: "Reply" }
       : null;
 
+  const groups: SideGroup[] = [
+    { items: [{ to: "/my-home", label: "My home" }, { to: "/my-tickets", label: "My tickets", count: tickets, also: ["/my-rentals"] }, { to: "/my-bills", label: "Bills", count: bills.data?.overdue }, { to: "/saved", label: "Saved homes" }] },
+  ];
   return (
-    <>
-      <SubNav
-        items={[
-          { to: "/my-rentals", label: "My requests", count: cases.data?.items.filter((item) => item.status === "Pending" && item.waitingOn === "renter").length },
-          { to: "/my-home", label: "My home", count: bills.data?.overdue, also: ["/my-bills"] },
-          { to: "/saved", label: "Saved" },
-        ]}
-      />
-      {next && (
-        <div className="container">
-          <div className="nextcard">
-            <div><b>{next.title}</b><p>{next.text}</p></div>
-            <Link className="btn" to={next.to}>{next.label}</Link>
+    <div className="shell">
+      <SideMenu title="My RentEasy" groups={groups} />
+      <div className="shell__main">
+        {next && (
+          <div className="container">
+            <div className="nextcard">
+              <div><b>{next.title}</b><p>{next.text}</p></div>
+              <Link className="btn" to={next.to}>{next.label}</Link>
+            </div>
           </div>
-        </div>
-      )}
-      <Outlet />
-    </>
+        )}
+        <Outlet />
+      </div>
+    </div>
   );
 }

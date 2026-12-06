@@ -170,8 +170,9 @@ function RepairPanel({ item, open }: { item: MaintenanceItem; open: (dialog: Rep
   );
 }
 
-export default function MaintenanceDetail() {
-  const { id = "" } = useParams();
+export default function MaintenanceDetail({ openId }: { openId?: string }) {
+  const params = useParams();
+  const id = openId ?? params.id ?? "";
   const toast = useToast();
   const queryClient = useQueryClient();
   const [message, setMessage] = useState("");

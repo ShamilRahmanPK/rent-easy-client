@@ -45,6 +45,7 @@ import Announcements from "./pages/admin/Announcements";
 import AuditLog from "./pages/admin/AuditLog";
 import People from "./pages/admin/People";
 import PersonDetail from "./pages/admin/PersonDetail";
+import Tickets from "./pages/Tickets";
 import ReviewDesk from "./pages/admin/ReviewDesk";
 import Settings from "./pages/admin/Settings";
 import Tenancies from "./pages/admin/Tenancies";
@@ -79,6 +80,7 @@ export default function App() {
           <Route element={<HomeLayout />}>
             <Route path="my-rentals" element={<MyRequests />} />
             <Route path="my-home" element={<MyHome />} />
+            <Route path="my-tickets" element={<Tickets />} />
             <Route path="saved" element={<Saved />} />
             <Route path="my-bills" element={<MyBills />} />
             <Route path="my-bills/:id" element={<InvoiceDetail tenantView />} />
@@ -97,6 +99,7 @@ export default function App() {
           <Route path="owner" element={<OwnerLayout />}>
             <Route index element={<OwnerDashboard />} />
             <Route path="properties" element={<MyProperties />} />
+            <Route path="tickets" element={<Tickets />} />
             <Route path="requests" element={<OwnerRequests />} />
             <Route path="money" element={<OwnerMoney />} />
             <Route path="money/:id" element={<OwnerStatement />} />
@@ -116,6 +119,7 @@ export default function App() {
               <Route path="payouts" element={<Payouts />} />
               <Route path="deposits" element={<Deposits />} />
             </Route>
+            <Route path="tickets" element={<Tickets />} />
             <Route path="invoices/:id" element={<InvoiceDetail />} />
             <Route path="cases" element={<AdminCases />} />
             <Route path="settings" element={<FinanceSettings />} />
@@ -125,6 +129,7 @@ export default function App() {
         <Route element={<RequireAuth need="staff" />}>
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<ReviewDesk />} />
+            <Route path="tickets" element={<Tickets />} />
             <Route path="properties" element={<AdminProperties />} />
             <Route path="properties/:id" element={<PropertyManage admin />} />
             <Route path="cases" element={<AdminCases />} />

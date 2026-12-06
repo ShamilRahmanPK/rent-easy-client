@@ -16,8 +16,10 @@ const PLAIN_STEPS = ["You ask", "We check", "Owner says yes", "You move in"];
 const PLAIN_AT: Record<CaseStage, number> = { Submitted: 0, InReview: 1, RenterConfirmed: 1, OfferedToOwner: 2, OwnerDeclined: 2, OwnerAccepted: 3, Completed: 4, Closed: 0 };
 
 // The one page for a rental case. The same address shows a different view to the renter, the owner and the RentEasy team.
-export default function CaseDetail() {
-  const { id = "" } = useParams();
+// "openId" lets the Tickets page show this page inside its pane; on its own the id comes from the address.
+export default function CaseDetail({ openId }: { openId?: string }) {
+  const params = useParams();
+  const id = openId ?? params.id ?? "";
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["case", id], queryFn: () => api.get<CaseDetailData>(`/cases/${id}`), retry: false, refetchInterval: 30_000 });
   usePageTitle("Rental case");
