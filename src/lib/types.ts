@@ -127,7 +127,7 @@ export interface ListingCard {
   utilities: "NotIncluded" | "Partly" | "AllIncluded";
   petsAllowed: boolean;
   minLeaseMonths: number | null;
-  property: { id: string; code: string; name: string; propertyType: string; kind?: PropertyKind; buildingName?: string | null; city: string; province: string; landmark: string | null; country: string };
+  property: { id: string; code: string; name: string; propertyType: string; kind?: PropertyKind; buildingName?: string | null; city: string; province: string; landmark: string | null; country: string; location?: { latitude: number; longitude: number } | null };
 }
 
 export interface ListingDetail {

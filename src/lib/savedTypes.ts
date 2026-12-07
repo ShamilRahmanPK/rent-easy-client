@@ -45,7 +45,7 @@ export interface OwnerSummary {
 }
 
 // The filters a search keeps in the address. Page and sort are not part of a saved search.
-export const SEARCH_FILTER_KEYS = ["city", "minRent", "maxRent", "bedrooms", "bathrooms", "propertyType", "rentalType", "furnishing", "amenities"] as const;
+export const SEARCH_FILTER_KEYS = ["q", "city", "minRent", "maxRent", "bedrooms", "bathrooms", "propertyType", "rentalType", "furnishing", "amenities"] as const;
 
 export function searchQueryFrom(params: URLSearchParams): string {
   const keep = new URLSearchParams();
@@ -65,6 +65,7 @@ export function suggestSearchName(query: string, currency = "PHP"): string {
   const types = (params.get("rentalType") ?? "").split(",").filter(Boolean).map((type) => TYPE_NAMES[type]).filter(Boolean);
   const kind = types.length > 0 ? types.join(" and ") : "Homes";
   const parts = [kind.charAt(0).toUpperCase() + kind.slice(1)];
+  if (params.get("q")) parts.push(`matching “${params.get("q")}”`);
   if (params.get("city")) parts.push(`in ${params.get("city")}`);
   const min = params.get("minRent"), max = params.get("maxRent");
   if (min && max) parts.push(`${money(min, currency)} to ${money(max, currency)}`);

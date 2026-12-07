@@ -366,3 +366,33 @@
   .table td:empty { display: none; }
   .table .right { text-align: right; }
 }
+
+/* ───────── Search with a map ───────── */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 0; align-items: start; }
+.split__list { padding: 8px 24px 40px 0; min-width: 0; }
+.split__map { position: sticky; top: 72px; height: calc(100vh - 88px); min-height: 520px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+.split__map .homesmap, .homesmap { width: 100%; height: 100%; background: var(--green-soft); }
+.split .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.split .card.is-on { outline: 2px solid var(--green); outline-offset: 3px; }
+.mapprice { height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid #fff; background: #1a2421; color: #fff; font: 700 13px var(--font-body); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); cursor: pointer; white-space: nowrap; }
+.mapprice--on { background: var(--green); transform: scale(1.12); }
+.mapcard { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 6; max-width: 360px; display: flex; gap: 12px; padding: 10px; background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); color: var(--ink); text-decoration: none; }
+.mapcard img { width: 96px; height: 80px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line-soft); }
+.mapcard b { font-size: 17px; }
+.mapcard span { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.split__toggle { display: none; }
+@media (max-width: 1000px) {
+  .split { grid-template-columns: 1fr; }
+  .split__list { padding-right: 0; }
+  .split__map { position: relative; top: 0; height: 70vh; display: none; }
+  .split.show-map .split__map { display: block; }
+  .split.show-map .split__list { display: none; }
+  .split__toggle { display: inline-flex; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); }
+  .split .cards { grid-template-columns: 1fr; }
+}
+@media (min-width: 1001px) and (max-width: 1280px) { .split .cards { grid-template-columns: 1fr; } }
+.container.container--wide { max-width: 1680px; }
+
+.searchbar { display: flex; gap: 8px; margin-bottom: 12px; }
+.searchbar .input { flex: 1; min-width: 0; height: 48px; font-size: 16px; }
+.searchbar .btn { min-height: 48px; }

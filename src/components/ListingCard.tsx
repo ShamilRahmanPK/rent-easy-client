@@ -5,7 +5,7 @@ import type { ListingCard as Card } from "../lib/types";
 import { SaveHomeButton } from "./SaveHomeButton";
 
 // One home. The whole card opens the home; the arrows flip through its photos without leaving the page.
-export function ListingCard({ item, currency }: { item: Card; currency: string }) {
+export function ListingCard({ item, currency, active, onHover }: { item: Card; currency: string; active?: boolean; onHover?: (on: boolean) => void }) {
   const [index, setIndex] = useState(0);
   const photos = item.photos.length > 0 ? item.photos : item.coverPhoto ? [item.coverPhoto] : [];
   const current = photos[index];
@@ -30,7 +30,7 @@ export function ListingCard({ item, currency }: { item: Card; currency: string }
   const building = item.property.kind === "flat" && item.property.buildingName && item.property.buildingName !== item.property.name ? `${item.property.buildingName} · ` : "";
 
   return (
-    <article className="card">
+    <article id={`home-${item.id}`} className={`card${active ? " is-on" : ""}`} onMouseEnter={onHover ? () => onHover(true) : undefined} onMouseLeave={onHover ? () => onHover(false) : undefined}>
       <div className="card__photo">
         <SaveHomeButton unitId={item.id} />
         {current?.thumbUrl || current?.url ? <img src={current.thumbUrl ?? current.url ?? ""} alt={`${item.property.name}, unit ${item.unitNumber}`} loading="lazy" /> : <div className="photo-fallback">No photo</div>}

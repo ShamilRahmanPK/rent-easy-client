@@ -58,7 +58,7 @@ export default function Tickets() {
 
   if (query.isLoading) return <Spinner />;
   return (
-    <div className="container page">
+    <div className="container container--wide page">
       <PageHeader eyebrow="Work" title="Tickets" subtitle="Every job that needs a person, in one list. Open one to work on it here." />
       {items.length === 0 ? (
         <Empty title="Nothing needs anyone right now">New requests, repairs, payments and move-outs will appear here.</Empty>

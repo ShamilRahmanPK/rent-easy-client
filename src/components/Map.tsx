@@ -227,3 +227,93 @@ export function StaticMap({ location, height = 280 }: { location: LatLng; height
   if (failed) return null;
   return <div ref={container} className="mapbox" style={{ height }} role="img" aria-label="Map showing where the home is" />;
 }
+
+export interface MapHome {
+  id: string;
+  latitude: number;
+  longitude: number;
+  label: string; // the price pill, for example "32k"
+}
+
+interface MultiProps {
+  homes: MapHome[];
+  selectedId: string | null;
+  hoveredId: string | null;
+  onSelect: (id: string | null) => void;
+}
+
+// Many homes on one map. Each is a price pill; the one chosen in the list (or hovered) turns green and rises above the rest.
+export function HomesMap({ homes, selectedId, hoveredId, onSelect }: MultiProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const { map, failed } = useBaseMap(container, PHILIPPINES_CENTER, 5);
+  const pins = useRef(new Map<string, { marker: maplibregl.Marker; element: HTMLButtonElement }>());
+  const select = useRef(onSelect);
+  select.current = onSelect;
+
+  // Add, move and remove pills so they match the homes, then fit the map to them.
+  useEffect(() => {
+    if (!map) return;
+    const live = new Set(homes.map((home) => home.id));
+    for (const [id, pin] of pins.current) {
+      if (!live.has(id)) {
+        pin.marker.remove();
+        pins.current.delete(id);
+      }
+    }
+    for (const home of homes) {
+      const existing = pins.current.get(home.id);
+      if (existing) {
+        existing.element.textContent = home.label;
+        existing.marker.setLngLat(toLngLat(home));
+        continue;
+      }
+      const element = document.createElement("button");
+      element.type = "button";
+      element.className = "mapprice";
+      element.textContent = home.label;
+      element.setAttribute("aria-label", `Show this home, rent ${home.label}`);
+      element.addEventListener("click", (event) => {
+        event.stopPropagation();
+        select.current(home.id);
+      });
+      const marker = new maplibregl.Marker({ element, anchor: "center" }).setLngLat(toLngLat(home)).addTo(map);
+      pins.current.set(home.id, { marker, element });
+    }
+    if (homes.length === 1) map.flyTo({ center: toLngLat(homes[0]), zoom: 14, duration: 500 });
+    else if (homes.length > 1) {
+      const bounds = new maplibregl.LngLatBounds(toLngLat(homes[0]), toLngLat(homes[0]));
+      for (const home of homes) bounds.extend(toLngLat(home));
+      map.fitBounds(bounds, { padding: 70, maxZoom: 15, duration: 500 });
+    }
+  }, [map, homes]);
+
+  // Highlight the chosen and the hovered pill.
+  useEffect(() => {
+    for (const [id, pin] of pins.current) {
+      pin.element.classList.toggle("mapprice--on", id === selectedId || id === hoveredId);
+      pin.marker.getElement().style.zIndex = id === selectedId || id === hoveredId ? "5" : "1";
+    }
+  }, [selectedId, hoveredId, homes, map]);
+
+  // Clicking empty map clears the choice.
+  useEffect(() => {
+    if (!map) return;
+    const clear = () => select.current(null);
+    map.on("click", clear);
+    return () => {
+      map.off("click", clear);
+    };
+  }, [map]);
+
+  // Keep the pills when the map is removed.
+  useEffect(() => {
+    const store = pins.current;
+    return () => {
+      for (const pin of store.values()) pin.marker.remove();
+      store.clear();
+    };
+  }, [map]);
+
+  if (failed) return <div className="mapbox mapbox--loading">The map cannot load in this browser. The list still works.</div>;
+  return <div ref={container} className="homesmap" role="application" aria-label="Map of homes. Choose a price to see the home." />;
+}

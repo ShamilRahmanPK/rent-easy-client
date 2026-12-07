@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "../styles/kinds.css";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ListingCard } from "../components/ListingCard";
 import { SaveSearchButton } from "../components/SaveSearchButton";
-import { AsideCard, AsideRows, AsideSteps, WithAside } from "../components/SidePanel";
+import { LazyHomesMap } from "../components/MapLazy";
 import { Alert, CheckGroup, Empty, Pagination, Spinner } from "../components/ui";
 import { AMENITIES, FURNISHING, PROPERTY_TYPES, RENTAL_TYPES } from "../lib/format";
 import { FALLBACK_CURRENCY } from "../lib/currency";
+import { formatMoney } from "../lib/format";
 import { useDebounced, usePageTitle } from "../lib/hooks";
 import { searchQueryFrom } from "../lib/savedTypes";
 import type { ListingCard as Card, Page, PublicFilters } from "../lib/types";
@@ -19,6 +20,9 @@ export default function Listings() {
   usePageTitle("Residences to let");
   const [params, setParams] = useSearchParams();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [showMap, setShowMap] = useState(false);
 
   const get = (key: string) => params.get(key) ?? "";
   const update = (changes: Record<string, string | undefined>) => {
@@ -34,6 +38,13 @@ export default function Listings() {
   // Rent fields are typed, so wait for a pause before changing the address.
   const [minRent, setMinRent] = useState(get("minRent"));
   const [maxRent, setMaxRent] = useState(get("maxRent"));
+  // The search box: a place, a street, a landmark or a building name.
+  const [text, setText] = useState(get("q"));
+  const debouncedText = useDebounced(text);
+  useEffect(() => {
+    if (debouncedText.trim() !== get("q")) update({ q: debouncedText.trim() || undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedText]);
   const debouncedMin = useDebounced(minRent);
   const debouncedMax = useDebounced(maxRent);
   useEffect(() => {
@@ -44,6 +55,7 @@ export default function Listings() {
   const filters = useQuery({ queryKey: ["public", "filters"], queryFn: () => api.get<PublicFilters>("/public/filters"), staleTime: 5 * 60_000 });
 
   const query = {
+    q: get("q"),
     city: get("city"),
     minRent: get("minRent"),
     maxRent: get("maxRent"),
@@ -55,7 +67,7 @@ export default function Listings() {
     amenities: get("amenities"),
     sort: get("sort") || "newest",
     page: Number(get("page")) || 1,
-    pageSize: 12,
+    pageSize: 24,
   };
   const listings = useQuery({ queryKey: ["public", "listings", query], queryFn: () => api.get<ListingPage>("/public/listings", query), placeholderData: (previous) => previous });
 
@@ -64,13 +76,41 @@ export default function Listings() {
   const rentalTypes = query.rentalType ? query.rentalType.split(",") : [];
   const toggleRentalType = (value: string) => update({ rentalType: (rentalTypes.includes(value) ? rentalTypes.filter((item) => item !== value) : [...rentalTypes, value]).join(",") });
   const extraCount = ["bathrooms", "furnishing", "amenities"].filter((key) => get(key)).length;
-  const anyFilter = ["city", "minRent", "maxRent", "bedrooms", "bathrooms", "propertyType", "rentalType", "furnishing", "amenities"].some((key) => get(key));
+  const anyFilter = ["q", "city", "minRent", "maxRent", "bedrooms", "bathrooms", "propertyType", "rentalType", "furnishing", "amenities"].some((key) => get(key));
   const currency = listings.data?.currency ?? FALLBACK_CURRENCY;
   // Sort and page are not part of a saved search, only the filters.
   const savedQuery = searchQueryFrom(params);
+  // Homes with a pin on the map. A price pill reads "32k", or "7.5k" for small rents.
+  const short = (rent: number) => (rent >= 10_000 ? `${Math.round(rent / 1000)}k` : `${(rent / 1000).toFixed(1).replace(/\.0$/, "")}k`);
+  // Several homes in one building share a spot, so they share one pill: the lowest rent, and how many there are.
+  const { mapHomes, groupOf, groupSize } = useMemo(() => {
+    const groups = new Map<string, Card[]>();
+    for (const item of listings.data?.items ?? []) {
+      const at = item.property.location;
+      if (!at) continue;
+      const key = `${at.latitude.toFixed(4)},${at.longitude.toFixed(4)}`;
+      groups.set(key, [...(groups.get(key) ?? []), item]);
+    }
+    const homes: { id: string; latitude: number; longitude: number; label: string }[] = [];
+    const of: Record<string, string> = {};
+    const size: Record<string, number> = {};
+    for (const members of groups.values()) {
+      const lowest = Math.min(...members.map((member) => member.monthlyRent));
+      const first = members[0];
+      homes.push({ id: first.id, latitude: first.property.location!.latitude, longitude: first.property.location!.longitude, label: members.length > 1 ? `${short(lowest)} · ${members.length}` : short(lowest) });
+      size[first.id] = members.length;
+      for (const member of members) of[member.id] = first.id;
+    }
+    return { mapHomes: homes, groupOf: of, groupSize: size };
+  }, [listings.data]);
+  const picked = listings.data?.items.find((item) => item.id === selected) ?? null;
+  const pick = (id: string | null) => {
+    setSelected(id);
+    if (id) document.getElementById(`home-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   return (
-    <div className="container page">
+    <div className="container container--wide page">
       <div className="page__head" style={{ marginBottom: 14, borderBottom: 0, paddingBottom: 0 }}>
         <div>
           <div className="eyebrow eyebrow--brass">Residences to let</div>
@@ -88,6 +128,12 @@ export default function Listings() {
           </div>
         </div>
       </div>
+
+      <form className="searchbar" role="search" aria-label="Search homes" onSubmit={(event) => { event.preventDefault(); update({ q: text.trim() || undefined }); }}>
+        <input className="input" type="search" aria-label="Search by place, street, landmark or building" placeholder="Search a place, street, landmark or building" value={text} onChange={(event) => setText(event.target.value)} />
+        <button type="submit" className="btn">Search</button>
+        {text && <button type="button" className="btn btn--ghost" onClick={() => { setText(""); update({ q: undefined }); }}>Clear</button>}
+      </form>
 
       <div className="pills" role="group" aria-label="Kind of place" style={{ marginBottom: 12 }}>
         {RENTAL_TYPES.map((type) => {
@@ -157,50 +203,47 @@ export default function Listings() {
       )}
       {anyFilter && (
         <div className="row" style={{ marginTop: 8, gap: 16 }}>
-          <button type="button" className="link small" onClick={() => { setMinRent(""); setMaxRent(""); setParams({}, { replace: true }); }}>Clear all filters</button>
+          <button type="button" className="link small" onClick={() => { setMinRent(""); setMaxRent(""); setText(""); setParams({}, { replace: true }); }}>Clear all filters</button>
           {savedQuery && <SaveSearchButton query={savedQuery} currency={currency} />}
         </div>
       )}
 
-      <div style={{ marginTop: 20 }}>
-      <WithAside aside={
-        <>
-          <AsideCard eyebrow="Renting made simple" title="How renting works">
-            <AsideSteps steps={[
-              { title: "Find a home", text: "Filter by city, rent and kind of place, then open a home to see photos and the map." },
-              { title: "Send a request", text: "Sign in, add your ID once, and tell us when you would like to move in." },
-              { title: "We confirm", text: "Our team checks the request and links you to the home. Then you move in." },
-            ]} />
-          </AsideCard>
-          {filters.data && filters.data.cityCounts.length > 0 && (
-            <AsideCard title="Popular cities">
-              <AsideRows rows={filters.data.cityCounts.slice(0, 6).map((entry) => ({ label: entry.city, value: entry.count, active: query.city === entry.city, onClick: () => update({ city: query.city === entry.city ? undefined : entry.city }) }))} />
-            </AsideCard>
+      <div className={`split${showMap ? " show-map" : ""}`} style={{ marginTop: 16 }}>
+        <section className="split__list" aria-live="polite">
+          {listings.isLoading && <Spinner />}
+          {listings.isError && <Alert>We could not load the listings. Please try again in a moment.</Alert>}
+          {listings.data && listings.data.items.length === 0 && (
+            <Empty title="No homes match these filters">
+              <p>Try a wider rent range or fewer filters.</p>
+            </Empty>
           )}
-          <AsideCard brand title="Have a property?">
-            <p className="aside__text">List it for free. Every property is checked by our team, so renters trust what they see.</p>
-            <Link className="btn" to="/list">List your property</Link>
-          </AsideCard>
-        </>
-      }>
-      <section aria-live="polite">
-        {listings.isLoading && <Spinner />}
-        {listings.isError && <Alert>We could not load the listings. Please try again in a moment.</Alert>}
-        {listings.data && listings.data.items.length === 0 && (
-          <Empty title="No homes match these filters">
-            <p>Try a wider rent range or fewer filters.</p>
-          </Empty>
-        )}
-        {listings.data && listings.data.items.length > 0 && (
-          <div className="cards">
-            {listings.data.items.map((item) => <ListingCard key={item.id} item={item} currency={currency} />)}
-          </div>
-        )}
-        {listings.data && (
-          <Pagination page={listings.data.page} totalPages={listings.data.totalPages} total={listings.data.total} onPage={(page) => { update({ page: String(page) }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
-        )}
-      </section>
-      </WithAside>
+          {listings.data && listings.data.items.length > 0 && (
+            <div className="cards">
+              {listings.data.items.map((item) => <ListingCard key={item.id} item={item} currency={currency} active={item.id === selected || item.id === hovered} onHover={(on) => setHovered(on ? item.id : null)} />)}
+            </div>
+          )}
+          {listings.data && (
+            <Pagination page={listings.data.page} totalPages={listings.data.totalPages} total={listings.data.total} onPage={(page) => { update({ page: String(page) }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+          )}
+        </section>
+        <aside className="split__map" aria-label="Map">
+          <LazyHomesMap homes={mapHomes} selectedId={selected ? groupOf[selected] ?? null : null} hoveredId={hovered ? groupOf[hovered] ?? null : null} onSelect={pick} />
+          {picked && (
+            <Link className="mapcard" to={`/residences/${picked.id}`}>
+              {picked.coverPhoto && <img src={picked.coverPhoto.thumbUrl ?? picked.coverPhoto.url ?? ""} alt="" />}
+              <div>
+                <b>{formatMoney(picked.monthlyRent, currency)} / month</b>
+                <span>{picked.bedrooms === 0 ? "Studio" : `${picked.bedrooms} bd`} · {picked.bathrooms} ba · {picked.floorArea} m²</span>
+                <span>{picked.property.name}, {picked.property.city}</span>
+                {(groupSize[groupOf[picked.id]] ?? 1) > 1 && <span>{groupSize[groupOf[picked.id]]} homes here. See them in the list.</span>}
+              </div>
+            </Link>
+          )}
+          {listings.data && listings.data.items.length > 0 && listings.data.items.some((item) => !item.property.location) && (
+            <p className="field__hint" style={{ position: "absolute", left: 14, top: 10, background: "#fff", padding: "4px 10px", borderRadius: 99, margin: 0, zIndex: 6 }}>Some homes have no pin yet</p>
+          )}
+        </aside>
+        <button type="button" className="btn split__toggle" onClick={() => setShowMap((value) => !value)}>{showMap ? "Show the list" : "Show the map"}</button>
       </div>
     </div>
   );
