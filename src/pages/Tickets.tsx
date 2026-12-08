@@ -1,104 +1,104 @@
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
-import { useAuth } from "../auth/AuthContext";
-import { Empty, PageHeader, Spinner } from "../components/ui";
+import { Empty, PageHeader, Pagination, Spinner } from "../components/ui";
 import { timeAgo } from "../lib/format";
-import { usePageTitle } from "../lib/hooks";
+import { useDebounced, usePageTitle } from "../lib/hooks";
 import { WAITING_TEXT, type Ticket } from "../lib/ticketTypes";
-import CaseDetail from "./cases/CaseDetail";
-import InvoiceDetail from "./finance/InvoiceDetail";
-import MaintenanceDetail from "./maintenance/MaintenanceDetail";
 import "../styles/shell.css";
 
-// Moving out and the deposit are about a tenancy. The facts come with the ticket; the actions are on the pages that already do them.
-function TenancyFacts({ ticket }: { ticket: Ticket }) {
-  const { isFinance, isStaff } = useAuth();
-  const go = ticket.as === "renter" ? { to: "/my-home", label: "Open my home" } : ticket.kind === "deposit" && isFinance ? { to: "/finance/deposits", label: "Open deposits" } : isStaff ? { to: "/admin/tenancies", label: "Open tenants" } : null;
-  return (
-    <>
-      <div style={{ padding: "8px 24px 0" }}>
-        <h2 style={{ margin: 0 }}>{ticket.title}</h2>
-      </div>
-      <dl className="ticketfacts">
-        {(ticket.facts ?? []).map((fact) => <div key={fact.k}><dt>{fact.k}</dt><dd>{fact.v}</dd></div>)}
-      </dl>
-      {go && <div style={{ padding: "0 24px 24px" }}><Link className="btn" to={go.to}>{go.label}</Link></div>}
-    </>
-  );
-}
+const KINDS: Array<[string, string]> = [["", "All types"], ["rent", "Rent requests"], ["repair", "Repairs"], ["payment", "Payments"], ["moveout", "Move-outs"], ["deposit", "Deposits"]];
+const WAITING: Array<[string, string]> = [["", "Anyone"], ["team", "RentEasy team"], ["owner", "The owner"], ["renter", "The renter"], ["accountant", "The accountant"]];
 
-function Pane({ ticket }: { ticket: Ticket }) {
-  switch (ticket.ref.type) {
-    // The existing pages run inside the pane. They are the same pages, so nothing about them changes.
-    case "case": return <div className="ticketpane"><CaseDetail openId={ticket.ref.id} /></div>;
-    case "maintenance": return <div className="ticketpane"><MaintenanceDetail openId={ticket.ref.id} /></div>;
-    case "invoice": return <div className="ticketpane"><InvoiceDetail openId={ticket.ref.id} tenantView={ticket.as === "renter"} /></div>;
-    default: return <TenancyFacts ticket={ticket} />;
-  }
-}
+interface TicketPage { items: Ticket[]; total: number; page: number; pages: number; mine: number; all: number; kinds: Record<string, number> }
 
-// The one place to work. The list of tickets on the left, the open ticket on the right.
+// Every job that needs a person, as a table. Open one to get its own page.
 export default function Tickets() {
   usePageTitle("Tickets");
+  const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
-  const query = useQuery({ queryKey: ["tickets"], queryFn: () => api.get<{ items: Ticket[]; mine: number }>("/tickets"), refetchInterval: 30_000 });
-  const [filter, setFilter] = useState<"me" | "all" | null>(null);
-  const items = query.data?.items ?? [];
-  const mine = items.filter((item) => item.mine);
-  // Start on "Waiting for me" when something is, otherwise show everything.
-  const mode = filter ?? (mine.length > 0 ? "me" : "all");
-  const shown = mode === "me" ? mine : items;
-  const wanted = params.get("t");
-  const open = items.find((item) => item.key === wanted) ?? null;
-  const selected = open ?? shown[0] ?? null;
+  // Everything the admin chose is in the address, so Back from a ticket returns to the same list.
+  const tab = params.get("tab") as "me" | "all" | null;
+  const kind = params.get("kind") ?? "";
+  const waiting = params.get("waiting") ?? "";
+  const sort = params.get("sort") === "old" ? "old" : "new";
+  const size = Number(params.get("size")) || 25;
+  const page = Number(params.get("page")) || 1;
+  const [text, setText] = useState(params.get("q") ?? "");
+  const q = useDebounced(text.trim());
+  const set = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    for (const [name, value] of Object.entries(changes)) { if (value) next.set(name, value); else next.delete(name); }
+    if (!("page" in changes)) next.delete("page");
+    setParams(next, { replace: true });
+  };
+  useEffect(() => { if ((params.get("q") ?? "") !== q) set({ q }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [q]);
 
-  useEffect(() => { window.scrollTo(0, 0); }, [wanted]);
+  const mode = tab ?? "all";
+  const query = useQuery({
+    queryKey: ["tickets", { mode, kind, waiting, sort, size, page, q }],
+    queryFn: () => api.get<TicketPage>("/tickets", { page, pageSize: size, filter: mode, kind: kind || undefined, waiting: waiting || undefined, sort, q: q || undefined }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+  });
+  const data = query.data;
+  // Start on "Waiting for me" when something is.
+  useEffect(() => { if (tab === null && data && data.mine > 0) set({ tab: "me" }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [data, tab]);
+  const filtered = Boolean(q || kind || waiting);
 
   if (query.isLoading) return <Spinner />;
+  const header = <PageHeader eyebrow="Work" title="Tickets" subtitle="Every job that needs a person. Open a ticket to work on it." />;
+  if (data && data.all === 0) {
+    return <div className="container container--wide page">{header}<Empty title="Nothing needs anyone right now">New requests, repairs, payments and move-outs will appear here.</Empty></div>;
+  }
+  const search = params.toString();
   return (
     <div className="container container--wide page">
-      <PageHeader eyebrow="Work" title="Tickets" subtitle="Every job that needs a person, in one list. Open one to work on it here." />
-      {items.length === 0 ? (
-        <Empty title="Nothing needs anyone right now">New requests, repairs, payments and move-outs will appear here.</Empty>
-      ) : (
-        <div className={`tickets${open ? " has-open" : ""}`}>
-          <section className="tickets__list" aria-label="Ticket list">
-            <div className="tickets__filters">
-              <button type="button" className={`tickets__pill${mode === "me" ? " on" : ""}`} onClick={() => setFilter("me")}>Waiting for me{mine.length ? ` (${mine.length})` : ""}</button>
-              <button type="button" className={`tickets__pill${mode === "all" ? " on" : ""}`} onClick={() => setFilter("all")}>All tickets ({items.length})</button>
-            </div>
-            {shown.length === 0 && <p className="muted" style={{ padding: 18 }}>Nothing is waiting for you.</p>}
-            {shown.map((item) => (
-              <button key={item.key} type="button" className={`tickets__row${selected?.key === item.key ? " on" : ""}`} onClick={() => setParams({ t: item.key })}>
-                <span className="tickets__top"><span className="tickets__type">{item.type}</span><span>{timeAgo(item.at)}</span></span>
-                <span className="tickets__title">{item.title}</span>
-                <span className="tickets__meta">{item.place} · {item.who}</span>
-                {item.waiting && <span className={`tickets__wait${item.mine ? " mine" : ""}`}>{item.mine ? "Waiting for you" : `Waiting for ${WAITING_TEXT[item.waiting]}`}</span>}
-              </button>
+      {header}
+      <div className="ticketstats">
+        <button type="button" className={`ticketstat ticketstat--lead${mode === "me" && !kind ? " on" : ""}`} onClick={() => set({ tab: "me", kind: "" })}><b>{data?.mine ?? 0}</b><span>Waiting for me</span></button>
+        <button type="button" className={`ticketstat${mode === "all" && !kind ? " on" : ""}`} onClick={() => set({ tab: "all", kind: "" })}><b>{data?.all ?? 0}</b><span>All tickets</span></button>
+        {KINDS.slice(1).map(([value, label]) => (
+          <button key={value} type="button" className={`ticketstat${kind === value ? " on" : ""}`} onClick={() => set({ kind: kind === value ? "" : value, tab: tab ?? "all" })}><b>{data?.kinds[value] ?? 0}</b><span>{label}</span></button>
+        ))}
+      </div>
+
+      <div className="ticketbar">
+        <input type="search" className="input ticketbar__search" placeholder="Search by name, home or title" aria-label="Search tickets" value={text} onChange={(event) => setText(event.target.value)} />
+        <select className="input" aria-label="Waiting for" value={waiting} onChange={(event) => set({ waiting: event.target.value })}>
+          {WAITING.map(([value, label]) => <option key={value} value={value}>{value ? `Waiting for: ${label}` : "Waiting for: anyone"}</option>)}
+        </select>
+        <select className="input" aria-label="Sort" value={sort} onChange={(event) => set({ sort: event.target.value === "old" ? "old" : "" })}>
+          <option value="new">Newest first</option>
+          <option value="old">Oldest first</option>
+        </select>
+        <select className="input" aria-label="Tickets per page" value={size} onChange={(event) => set({ size: event.target.value === "25" ? "" : event.target.value })}>
+          {[25, 50, 100].map((n) => <option key={n} value={n}>{n} per page</option>)}
+        </select>
+        {(filtered || mode === "me") && <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setText(""); setParams({}, { replace: true }); }}>Clear</button>}
+      </div>
+
+      <div className="table-wrap tickettable">
+        <table className="table">
+          <thead><tr><th>Type</th><th>Ticket</th><th>Home</th><th>Person</th><th>Waiting for</th><th>Progress</th><th>Updated</th></tr></thead>
+          <tbody>
+            {(data?.items ?? []).map((item) => (
+              <tr key={item.key} className="tickettable__row">
+                <td data-label="Type"><span className="tickets__type">{item.type}</span></td>
+                <td data-label="Ticket"><Link className="tickettable__link" to={{ pathname: `${pathname.replace(/\/$/, "")}/${encodeURIComponent(item.key)}`, search: "" }} state={{ from: search }}>{item.title}</Link></td>
+                <td data-label="Home">{item.place}</td>
+                <td data-label="Person">{item.who}</td>
+                <td data-label="Waiting for">{item.waiting ? <span className={`tickets__wait${item.mine ? " mine" : ""}`}>{item.mine ? "You" : WAITING_TEXT[item.waiting]}</span> : <span className="muted">Done</span>}</td>
+                <td data-label="Progress"><span className="ticketdots" title={item.steps[item.stage]}>{item.steps.map((label, index) => <i key={label} className={index < item.stage ? "done" : index === item.stage ? "now" : undefined} />)}<small>{item.steps[Math.min(item.stage, item.steps.length - 1)]}</small></span></td>
+                <td data-label="Updated" className="muted">{timeAgo(item.at)}</td>
+              </tr>
             ))}
-          </section>
-          <section className="tickets__pane" aria-label="Ticket">
-            {selected ? (
-              <>
-                {open && <div style={{ padding: "12px 24px 0" }} className="tickets__back"><button type="button" className="link small" onClick={() => setParams({})}>← All tickets</button></div>}
-                {/* Rent requests and repairs already show their own progress bar inside the page. The others get this one. */}
-                {selected.kind !== "rent" && selected.kind !== "repair" && (
-                  <div className="tickets__head">
-                    <ol className="tickets__steps" aria-label="Progress">
-                      {selected.steps.map((label, index) => <li key={label} className={index < selected.stage ? "done" : index === selected.stage ? "now" : undefined}>{label}</li>)}
-                    </ol>
-                  </div>
-                )}
-                <Pane key={selected.key} ticket={selected} />
-              </>
-            ) : (
-              <div className="tickets__empty">Choose a ticket on the left.</div>
-            )}
-          </section>
-        </div>
-      )}
+            {data && data.items.length === 0 && <tr><td colSpan={7} className="muted" style={{ padding: 28, textAlign: "center" }}>{filtered ? "No tickets match. Try clearing the filters." : "Nothing is waiting for you."}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {data && <Pagination page={data.page} totalPages={data.pages} total={data.total} onPage={(next) => set({ page: next > 1 ? String(next) : "" })} />}
     </div>
   );
 }

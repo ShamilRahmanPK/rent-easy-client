@@ -1,10 +1,11 @@
+import MessagePanel from "../../components/MessagePanel";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../../api/client";
 import { useToast } from "../../components/Toast";
 import MaintenanceStatusTag from "../../components/MaintenanceStatusTag";
-import { Alert, Empty, Field, FileDrop, Modal, PageHeader, Spinner } from "../../components/ui";
+import { Alert, ConfirmModal, Empty, Field, FileDrop, Modal, PageHeader, Spinner } from "../../components/ui";
 import { formatDateTime } from "../../lib/format";
 import { peso } from "../../lib/financeTypes";
 import { usePageTitle } from "../../lib/hooks";
@@ -47,20 +48,26 @@ function Stepper({ item, reopened }: { item: MaintenanceItem; reopened: boolean 
   );
 }
 
-function Photos({ files }: { files: FileItem[] }) {
+function Photos({ files, onRemove }: { files: FileItem[]; onRemove?: (file: FileItem) => void }) {
   const [viewing, setViewing] = useState<FileItem | null>(null);
+  const remove = onRemove && (
+    (file: FileItem) => <button type="button" className="mt-gallery__remove" aria-label={`Remove ${file.originalName}`} title="Remove" onClick={() => onRemove(file)}>✕</button>
+  );
   return (
     <>
       <div className="mt-gallery">
-        {files.map((file) =>
-          file.mimeType.startsWith("image/") && file.downloadUrl ? (
-            <button key={file.id} type="button" aria-label={`Open ${file.originalName}`} onClick={() => setViewing(file)}>
-              <img src={file.downloadUrl} alt={file.originalName} loading="lazy" />
-            </button>
-          ) : (
-            <a key={file.id} href={file.downloadUrl ?? "#"} download>{file.originalName}</a>
-          ),
-        )}
+        {files.map((file) => (
+          <div key={file.id} className="mt-gallery__item">
+            {file.mimeType.startsWith("image/") && file.downloadUrl ? (
+              <button type="button" aria-label={`Open ${file.originalName}`} onClick={() => setViewing(file)}>
+                <img src={file.downloadUrl} alt={file.originalName} loading="lazy" />
+              </button>
+            ) : (
+              <a href={file.downloadUrl ?? "#"} download>{file.originalName}</a>
+            )}
+            {remove?.(file)}
+          </div>
+        ))}
       </div>
       {viewing?.downloadUrl && (
         <div className="mt-viewer" role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={() => setViewing(null)}>
@@ -208,6 +215,13 @@ export default function MaintenanceDetail({ openId }: { openId?: string }) {
     onError: toast.error,
   });
 
+  const [removing, setRemoving] = useState<FileItem | null>(null);
+  const removePhoto = useMutation({
+    mutationFn: (fileId: string) => api.delete(`/maintenance/${id}/photos/${fileId}`),
+    onSuccess: () => { toast.success("The photo was removed."); setRemoving(null); refresh(); },
+    onError: (error) => { toast.error(error); setRemoving(null); },
+  });
+
   if (query.isLoading) return <Spinner />;
   if (query.isError || !query.data) return <div className="container page"><Empty title="Request not found"><p>It may have been removed, or it belongs to someone else.</p><p style={{ marginTop: 14 }}><Link className="btn" to="/maintenance">Back to maintenance</Link></p></Empty></div>;
 
@@ -230,6 +244,7 @@ export default function MaintenanceDetail({ openId }: { openId?: string }) {
       />
       <div className="stack">
         <Stepper item={item} reopened={reopened} />
+        <div className="mt-todo">
         <div className={`mt-next${item.priority === "urgent" && item.status !== "Closed" && item.status !== "Cancelled" ? " mt-next--urgent" : ""}`}>{nextStep(item, side)}</div>
 
         {statusButtons.length > 0 && (
@@ -240,19 +255,20 @@ export default function MaintenanceDetail({ openId }: { openId?: string }) {
             })}
           </div>
         )}
+        </div>
 
         <div className="mt-layout">
           <div className="stack">
-            <section className="stack stack--sm">
+            <section className="panel stack stack--sm mt-photos">
               <h3>What was reported</h3>
               <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.description}</p>
-              {files.length > 0 && <Photos files={files} />}
+              {files.length > 0 && <Photos files={files} onRemove={can("removephoto") ? setRemoving : undefined} />}
               {can("upload") && files.length < MAX_FILES && (
                 <FileDrop accept={FILE_ACCEPT} multiple busy={upload.isPending} label={`Add photos (JPG, PNG or PDF, up to ${MAX_FILE_MB} MB each). ${files.length} of ${MAX_FILES} added.`} onFiles={(picked) => upload.mutate(picked.slice(0, MAX_FILES - files.length))} />
               )}
             </section>
             <RepairPanel item={item} open={setRepairDialog} />
-            <section className="stack stack--sm">
+            <MessagePanel count={(item.comments ?? []).filter((c) => !c.statusChange).length} latest={(() => { const last = [...(item.comments ?? [])].reverse().find((c) => !c.statusChange); return last ? `last from ${last.author.fullName}` : undefined; })()} className="panel stack stack--sm">
               <h3>Messages</h3>
               <Thread comments={item.comments ?? []} />
               {can("comment") ? (
@@ -265,7 +281,7 @@ export default function MaintenanceDetail({ openId }: { openId?: string }) {
               ) : (
                 <p className="muted small">This request is finished, so messages are closed.</p>
               )}
-            </section>
+            </MessagePanel>
           </div>
           <aside className="mt-aside">
             <div className="panel stack stack--sm">
@@ -287,6 +303,9 @@ export default function MaintenanceDetail({ openId }: { openId?: string }) {
         </div>
       </div>
 
+      {removing && (
+        <ConfirmModal title="Remove this photo?" confirmLabel="Remove photo" danger busy={removePhoto.isPending} onClose={() => setRemoving(null)} onConfirm={() => removePhoto.mutate(removing.id)} message={<>“{removing.originalName}” will be deleted for everyone on this request. This cannot be undone.</>} />
+      )}
       <RepairDialogs key={repairDialog ?? "none"} item={item} dialog={repairDialog} onClose={() => setRepairDialog(null)} done={refresh} />
       {dialog && config && (
         <Modal title={config.title} onClose={() => setDialog(null)}>

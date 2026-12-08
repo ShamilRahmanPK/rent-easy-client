@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import CaseThread from "../../components/CaseThread";
+import MessagePanel from "../../components/MessagePanel";
 import { useToast } from "../../components/Toast";
 import { Alert, Field, Modal, Tabs } from "../../components/ui";
 import { PAYMENT_METHOD_LABEL, type CaseStage, type PaymentMethod, type StaffCase, type Thread } from "../../lib/caseTypes";
@@ -283,6 +284,10 @@ export default function StaffCaseView({ data, refresh }: { data: StaffCase; refr
   const close = () => setDialog(null);
   const ownerAsked = Boolean(data.offer);
   const tabs = [{ id: "renter", label: "Renter" }, ...(ownerAsked ? [{ id: "owner", label: "Owner" }] : []), { id: "internal", label: "Internal notes" }];
+  const latestOf = (messages: Array<{ authorKind: string; authorName: string; createdAt: string }>) => {
+    const last = [...messages].reverse().find((message) => message.authorKind !== "system");
+    return last ? `last from ${last.authorName}` : undefined;
+  };
   const messagesFor = (thread: Thread) => data.messages.filter((message) => message.thread === thread);
   const active = tabs.some((item) => item.id === tab) ? tab : "renter";
   const requestInfo = data.request;
@@ -386,7 +391,7 @@ export default function StaffCaseView({ data, refresh }: { data: StaffCase; refr
           </section>
         </div>
 
-        <section className="panel stack scase__chat">
+        <MessagePanel title="Conversations" count={data.messages.filter((message) => message.authorKind !== "system").length} latest={latestOf(data.messages)} className="panel stack scase__chat">
           <Tabs tabs={tabs} value={active} onChange={(id) => setTab(id as Thread)} />
           {active === "renter" && (
             <>
@@ -406,7 +411,7 @@ export default function StaffCaseView({ data, refresh }: { data: StaffCase; refr
               <CaseThread caseId={data.id} thread="internal" messages={messagesFor("internal")} canWrite={has("message:internal")} placeholder="Write a note for the team" emptyText="No notes yet." />
             </>
           )}
-        </section>
+        </MessagePanel>
       </div>
 
       {dialog === "assign" && <AssignModal data={data} onClose={close} refresh={refresh} />}

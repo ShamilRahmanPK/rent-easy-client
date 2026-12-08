@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../api/client";
 import type { CaseMessage, Thread } from "../lib/caseTypes";
@@ -26,6 +26,9 @@ export default function CaseThread({ caseId, thread, messages, canWrite, placeho
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // Show the newest message first, like any chat.
+  useEffect(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight; }, [messages.length, thread]);
 
   const send = useMutation({
     mutationFn: () => {
@@ -47,7 +50,7 @@ export default function CaseThread({ caseId, thread, messages, canWrite, placeho
 
   return (
     <div className="casethread">
-      <div className="casethread__list" aria-live="polite">
+      <div className="casethread__list" aria-live="polite" ref={list}>
         {messages.length === 0 && <p className="muted small casethread__empty">{emptyText ?? "No messages yet."}</p>}
         {messages.map((message) =>
           message.authorKind === "system" ? (
@@ -88,8 +91,8 @@ export default function CaseThread({ caseId, thread, messages, canWrite, placeho
         >
           {error && <Alert>{error}</Alert>}
           <label className="sr-only" htmlFor={`thread-${thread}`}>Message</label>
-          <textarea id={`thread-${thread}`} className="textarea" rows={3} maxLength={3000} placeholder={placeholder ?? "Write a message"} value={body} onChange={(event) => setBody(event.target.value)} />
-          <div className="row row--between">
+          <textarea id={`thread-${thread}`} className="textarea" rows={3} maxLength={3000} placeholder={`${placeholder ?? "Write a message"} (Ctrl or Cmd + Enter to send)`} value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+          <div className="row row--between casethread__tools">
             <span className="row" style={{ gap: 10 }}>
               <input ref={input} type="file" multiple hidden accept="application/pdf,image/jpeg,image/png" onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 3))} />
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => input.current?.click()}>Attach a file</button>

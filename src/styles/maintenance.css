@@ -56,3 +56,14 @@
 .mt-aside .dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13.5px; }
 .mt-aside .dl dt { color: var(--muted); }
 .mt-aside .dl dd { margin: 0; overflow-wrap: anywhere; }
+
+/* A photo can be taken away: a small cross on its corner. */
+.mt-gallery__item { position: relative; }
+.mt-gallery__item > button:not(.mt-gallery__remove), .mt-gallery__item > a { width: 100%; }
+.mt-gallery .mt-gallery__remove { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; aspect-ratio: auto; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 30, 25, 0.8); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.mt-gallery .mt-gallery__remove:hover, .mt-gallery .mt-gallery__remove:focus-visible { background: var(--danger); }
+.mt-photos .drop { padding: 12px; font-size: 13.5px; }
+/* The to-do line and its buttons sit together. */
+.mt-todo { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; background: var(--brass-soft); border-left: 4px solid var(--brass); border-radius: 10px; padding: 14px 18px; }
+.mt-todo .mt-next { flex: 1 1 320px; background: none; border: 0; padding: 0; }
+.mt-todo:has(.mt-next--urgent) { background: var(--danger-soft); border-left-color: var(--danger); }

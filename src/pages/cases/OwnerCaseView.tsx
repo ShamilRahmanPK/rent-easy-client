@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api, errorMessage } from "../../api/client";
 import CaseThread from "../../components/CaseThread";
+import MessagePanel from "../../components/MessagePanel";
 import { useToast } from "../../components/Toast";
 import { Alert, ConfirmModal, Field, Modal } from "../../components/ui";
 import type { OwnerCase } from "../../lib/caseTypes";
@@ -83,11 +84,11 @@ export default function OwnerCaseView({ data, refresh }: { data: OwnerCase; refr
             <p className="ownercase__privacy">For everyone’s safety, the renter’s phone number and email are never shown, and you never need to contact them. RentEasy handles everything and keeps you informed.</p>
           </section>
         </div>
-        <section className="ownercase__card">
+        <MessagePanel title="Your conversation with RentEasy" count={data.messages.filter((message) => message.authorKind !== "system").length} className="ownercase__card">
           <h3 style={{ fontSize: 18 }}>Your conversation with RentEasy</h3>
           <p className="muted small">Only you and the RentEasy team can read this. The renter cannot.</p>
           <CaseThread caseId={data.id} thread="owner" messages={data.messages} canWrite={data.actions.includes("message")} placeholder="Ask RentEasy a question or tell us your conditions" emptyText="No messages yet." />
-        </section>
+        </MessagePanel>
       </div>
 
       {dialog === "accept" && (

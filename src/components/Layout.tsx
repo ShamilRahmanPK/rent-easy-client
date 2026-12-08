@@ -311,7 +311,7 @@ export function SubNav({ items }: { items: { to: string; label: string; end?: bo
 
 // How many tickets are waiting for this person. It shows next to "Tickets" in every menu.
 function useTicketCount() {
-  const query = useQuery({ queryKey: ["tickets", "count"], queryFn: () => api.get<{ mine: number }>("/tickets"), refetchInterval: 60_000 });
+  const query = useQuery({ queryKey: ["tickets", "count"], queryFn: () => api.get<{ mine: number }>("/tickets", { pageSize: 5 }), refetchInterval: 60_000 });
   return query.data?.mine;
 }
 

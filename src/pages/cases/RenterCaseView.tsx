@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import CaseThread from "../../components/CaseThread";
+import MessagePanel from "../../components/MessagePanel";
 import { useToast } from "../../components/Toast";
 import { ConfirmModal } from "../../components/ui";
 import type { RenterCase } from "../../lib/caseTypes";
@@ -81,6 +82,7 @@ export default function RenterCaseView({ data, refresh }: { data: RenterCase; re
 
       <div className="rcase">
         <section className="rcase__card" aria-label="Conversation with RentEasy">
+          <MessagePanel title="Your conversation with RentEasy" count={data.messages.filter((message) => message.authorKind !== "system").length}>
           <h3>Your conversation with RentEasy</h3>
           <CaseThread
             caseId={data.id}
@@ -90,6 +92,7 @@ export default function RenterCaseView({ data, refresh }: { data: RenterCase; re
             placeholder="Write to the RentEasy team. Please do not share phone numbers or emails; we keep everything here."
             emptyText="No messages yet. The team will write here."
           />
+          </MessagePanel>
           {(can("confirm") || can("withdraw")) && (
             <div className="row" style={{ gap: 10, borderTop: "1px solid var(--line-soft)", paddingTop: 14 }}>
               {can("confirm") && <button type="button" className="btn" onClick={() => setConfirming("confirm")}>Yes, I want this home</button>}
