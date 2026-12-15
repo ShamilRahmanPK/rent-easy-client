@@ -211,8 +211,10 @@ export function Layout() {
           </button>
           <Link to="/" className="mast__brand">{BRAND}</Link>
           <nav className={`mast__nav${menuOpen ? " open" : ""}`} aria-label="Main">
-            <NavLink to="/homes">Homes</NavLink>
-            <NavLink to={user ? "/owner/properties" : "/list"}>For owners</NavLink>
+            {/* "Homes" is redundant on a wide screen: the logo leads to the search. It stays in the phone menu. */}
+            <NavLink to="/homes" className="mast__menu-only">Homes</NavLink>
+            {/* A visitor has the "List your property" button, so "For owners" would repeat it. A signed-in person needs it to reach their properties and the owner area. */}
+            {user && <NavLink to="/owner" end={false} className={({ isActive }) => (isActive || location.pathname.startsWith("/owner") ? "active" : undefined)}>For owners</NavLink>}
             {user && <NavLink to={has("tenant") ? "/my-home" : "/my-rentals"} className={({ isActive }) => (isActive || ["/my-rentals", "/my-home", "/my-bills", "/saved"].some((path) => location.pathname.startsWith(path)) ? "active" : undefined)}>My home</NavLink>}
             {isStaff && <NavLink to="/admin">Admin</NavLink>}
             {isFinance && <NavLink to="/finance">Finance</NavLink>}

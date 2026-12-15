@@ -67,7 +67,7 @@ function Latest({ currency }: { currency: string }) {
   const maxRent = tiers[tier].maxRent;
   const list = useQuery({
     queryKey: ["public", "latest", maxRent],
-    queryFn: () => api.get<ListingPage>("/public/listings", { sort: "newest", pageSize: 6, maxRent }),
+    queryFn: () => api.get<ListingPage>("/public/listings", { sort: "newest", pageSize: 3, maxRent }),
     placeholderData: (previous) => previous,
   });
 
@@ -91,7 +91,14 @@ function Latest({ currency }: { currency: string }) {
           <Empty title="No homes in this range yet"><p>Try another range, or <Link className="link" to="/homes">see all homes</Link>.</p></Empty>
         )}
         {list.data && list.data.items.length > 0 && (
-          <div className="cards">{list.data.items.map((item) => <ListingCard key={item.id} item={item} currency={list.data.currency} />)}</div>
+          <>
+            <div className="cards cards--three">{list.data.items.map((item) => <ListingCard key={item.id} item={item} currency={list.data.currency} />)}</div>
+            <div className="row" style={{ justifyContent: "center" }}>
+              <Link className="btn btn--lg" to={maxRent ? `/homes?maxRent=${maxRent}` : "/homes"}>
+                {list.data.total > list.data.items.length ? `Explore all ${list.data.total} homes →` : "Explore all homes →"}
+              </Link>
+            </div>
+          </>
         )}
       </div>
     </section>
