@@ -140,11 +140,14 @@ export default function Home() {
               <div><div className="eyebrow eyebrow--brass">Popular areas</div><h2>Browse by city</h2></div>
               <Link className="link small" to="/homes">All areas →</Link>
             </div>
-            <div className="tiles">
-              {popular.map((row) => (
-                <Link key={row.city} to={`/homes?city=${encodeURIComponent(row.city)}`} className="tile">
-                  <span className="tile__name">{row.city}</span>
-                  <span className="tile__count">{row.count} home{row.count === 1 ? "" : "s"}</span>
+            <div className="tiles tiles--three">
+              {popular.map((row, index) => (
+                <Link key={row.city} to={`/homes?city=${encodeURIComponent(row.city)}`} className={`tile tile--card tile--c${index % 3}`}>
+                  <span className="tile__mark" aria-hidden="true">{row.city.charAt(0)}</span>
+                  <span className="tile__text">
+                    <span className="tile__name">{row.city}</span>
+                    <span className="tile__count">{row.count} home{row.count === 1 ? "" : "s"} <span aria-hidden="true">→</span></span>
+                  </span>
                 </Link>
               ))}
             </div>
