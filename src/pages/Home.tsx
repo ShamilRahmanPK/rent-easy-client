@@ -113,7 +113,7 @@ export default function Home() {
   usePageTitle("");
   const filters = useQuery({ queryKey: ["public", "filters"], queryFn: () => api.get<PublicFilters>("/public/filters"), staleTime: 5 * 60_000 });
   const currency = filters.data?.currency ?? FALLBACK_CURRENCY;
-  const popular = filters.data?.cityCounts.slice(0, 6) ?? [];
+  const popular = filters.data?.cityCounts.slice(0, 3) ?? [];
 
   return (
     <>

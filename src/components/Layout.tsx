@@ -131,6 +131,7 @@ function AccountMenu({ user }: { user: User }) {
             <div className="muted small">ID {user.userId}</div>
           </div>
           <Link to="/account" className="menu__item" onClick={() => setOpen(false)}>My profile</Link>
+          {user.roles.includes("owner") && <Link to="/owner" className="menu__item" onClick={() => setOpen(false)}>Owner area</Link>}
           <Link to="/my-rentals" className="menu__item" onClick={() => setOpen(false)}>My rentals</Link>
           <Link to="/saved" className="menu__item" onClick={() => setOpen(false)}>Saved homes</Link>
           <Link to="/maintenance" className="menu__item" onClick={() => setOpen(false)}>Maintenance</Link>
@@ -213,9 +214,9 @@ export function Layout() {
           <nav className={`mast__nav${menuOpen ? " open" : ""}`} aria-label="Main">
             {/* "Homes" is redundant on a wide screen: the logo leads to the search. It stays in the phone menu. */}
             <NavLink to="/homes" className="mast__menu-only">Homes</NavLink>
-            {/* A visitor has the "List your property" button, so "For owners" would repeat it. A signed-in person needs it to reach their properties and the owner area. */}
-            {user && <NavLink to="/owner" end={false} className={({ isActive }) => (isActive || location.pathname.startsWith("/owner") ? "active" : undefined)}>For owners</NavLink>}
-            {user && <NavLink to={has("tenant") ? "/my-home" : "/my-rentals"} className={({ isActive }) => (isActive || ["/my-rentals", "/my-home", "/my-bills", "/saved"].some((path) => location.pathname.startsWith(path)) ? "active" : undefined)}>My home</NavLink>}
+            {/* On a wide screen the side menu and the account menu already lead to these, so they only show in the phone menu. */}
+            {has("owner") && <NavLink to="/owner" className="mast__menu-only">Owner area</NavLink>}
+            {user && <NavLink to={has("tenant") ? "/my-home" : "/my-rentals"} className="mast__menu-only">My home</NavLink>}
             {isStaff && <NavLink to="/admin">Admin</NavLink>}
             {isFinance && <NavLink to="/finance">Finance</NavLink>}
             <NavLink to="/list" className="mast__mobile-only">List your property</NavLink>
